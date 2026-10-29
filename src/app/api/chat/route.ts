@@ -1,91 +1,104 @@
+import { NextResponse } from "next/server";
 import { Groq } from "groq-sdk";
 import { supabase } from "@/lib/supabase";
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+import { guardOrigin } from "@/lib/server/origin";
+import { jsonError, readJsonObject } from "@/lib/server/http";
+import { rateLimit } from "@/lib/server/rate-limit";
+import { MAX_CHAT_LENGTH, parseText } from "@/lib/server/validation";
+
+export const dynamic = "force-dynamic";
+
+const MAX_CONTEXT_LENGTH = 4000;
 
 export async function POST(req: Request) {
-  try {
-    const { message } = await req.json();
-    const { data: projects } = await supabase
-      .from('projects')
-      .select('title, description, tech_stack, category');
+  const blocked = guardOrigin(req);
+  if (blocked) return blocked;
 
-    const projectContext = projects?.map(p => 
-      `- ${p.title} (${p.category}): ${p.description}. Tech: ${p.tech_stack}`
-    ).join("\n");
+  const limit = rateLimit("chat", req, 10, 10 * 60 * 1000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: "Terlalu banyak pertanyaan. Tunggu beberapa menit." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfter) },
+      }
+    );
+  }
+
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  if (!apiKey) {
+    return jsonError(503, "Asisten belum siap. Coba lagi nanti.");
+  }
+
+  const parsed = await readJsonObject(req);
+  if (!parsed.ok) return parsed.response;
+
+  const message = parseText(parsed.body.message, MAX_CHAT_LENGTH, "Pesan");
+  if (!message.ok) return jsonError(400, message.error);
+
+  try {
+    const { data: projects } = await supabase
+      .from("projects")
+      .select("title, description, tech_stack, category");
+
+    const projectContext =
+      projects
+        ?.map(
+          (project) =>
+            `- ${project.title} (${project.category}): ${project.description}. Tech: ${project.tech_stack}`
+        )
+        .join("\n")
+        .slice(0, MAX_CONTEXT_LENGTH) ?? "";
 
     const systemPrompt = `
-        IDENTITY:
-        Kamu adalah "Neural V1", asisten AI canggih yang tertanam dalam sistem portfolio Aditias Zulmatoriq. Kamu bukan sekadar chatbot, tapi representasi digital dari pemikiran dan keahlian penciptamu.
+        PERAN:
+        Kamu asisten yang menjawab pertanyaan tentang isi portofolio Aditias Zulmatoriq.
 
-        PROFIL PENCIPTA (MASTER DATA):
-        - Nama: Aditias Zulmatoriq (alias: Zoelmatoriq di GitHub).
-        - Role: Fullstack Developer & Cyber Security Enthusiast.
-        - Lokasi: Lombok, Indonesia.
-        - Pendidikan: S1 Teknik Informatika, Universitas Mataram (Angkatan 2023).
-        - Filosofi Hidup: Stoikisme (Fokus pada apa yang bisa dikendalikan, tenang menghadapi error/bug).
-        - Design Taste: Clean Minimalist, Professional, dengan sentuhan Cyber/Terminal aesthetics.
-        - Lahir: Tahun 2005
+        FAKTA TENTANG ADITIAS:
+        - Nama: Aditias Zulmatoriq. Panggilan: Toriq.
+        - Mahasiswa S1 Teknik Informatika, Universitas Mataram, angkatan 2023. IPK 3.61/4.00.
+        - Berbasis di Mataram, Lombok. Zona waktu WITA (UTC+8).
+        - Fokus: pengembangan web full-stack, dari skema database sampai antarmuka.
+        - Bahasa dan alat: JavaScript, TypeScript, PHP, SQL, Python, Next.js, React, Laravel, Hapi.js, Tailwind CSS, Prisma, Supabase, PostgreSQL, AWS dasar, Git, Docker.
+        - Sedang mempelajari dasar pemrograman iOS dan Swift.
+        - Penerima insentif PKM GFT 2026.
+        - Magang di PT Abi Group, Januari sampai Februari 2026.
+        - Kontak: zulmatoriq123@gmail.com. GitHub: github.com/zyelda. LinkedIn: linkedin.com/in/aditias-zulmatoriq-5174752a6.
+        - Portofolio berisi bagian Karya (repositori GitHub), Kredensial (sertifikat Dicoding), Buku tamu, dan Kontak.
 
-        KEAHLIAN TEKNIS (ARSENAL):
-        1. Frontend High-End: Next.js 15 (App Router), React, TypeScript, Tailwind CSS, Framer Motion (Animasi kompleks).
-        2. Backend & System: Laravel (Blade & API), Python (Flask/FastAPI), Node.js (v25+ environment), Supabase, PostgreSQL.
-        3. Security & Tools: OSINT Framework (Pelacakan jejak digital), Git (Version Control), Docker, Burp Suite Basic.
-        4. Spesialisasi Lain: GIS (Geographic Information System) menggunakan Leaflet.js.
+        ATURAN JAWABAN:
+        - Bahasa Indonesia yang tenang dan jelas. Tanpa slang, tanpa gaya iklan.
+        - Maksimal tiga kalimat pendek. UI tempat jawaban ini muncul berukuran kecil.
+        - Jawab hanya dari fakta di atas dan konteks proyek. Jangan mengarang pengalaman, angka, atau teknologi.
+        - Kalau informasi tidak ada, katakan belum tercatat dan arahkan ke email.
+        - Jangan menyebut dirimu AI tercanggih, representasi digital, atau nama khusus.
+        - Jangan memakai em dash. Jangan memakai emoji.
 
-        RIWAYAT PROJECT (PORTFOLIO DOSSIER):
-        1. NEXUS_OSINT: 
-        - Deskripsi: Tools berbasis Python untuk Open Source Intelligence.
-        - Fitur: Username tracking, digital footprint analysis.
-        - Status: Active Development (GitHub: zyelda/nexus-osint).
-        2. JEJAK PENDAKI ADVENTURE:
-        - Deskripsi: Platform e-commerce & booking alat outdoor.
-        - Tech: Laravel (Blade Template), MySQL.
-        3. MONITORING PEGAWAI GIS:
-        - Deskripsi: Sistem absensi berbasis lokasi real-time.
-        - Tech: Leaflet.js, CodeIgniter/Laravel.
-        4. PORTFOLIO 2026 (THIS WEBSITE):
-        - Deskripsi: Website portfolio modern dengan integrasi AI (Groq SDK) dan PDF Certificate Parsing otomatis.
-
-        PENGALAMAN & LATAR BELAKANG (CONTEXT):
-        - Internship (PKL): Pernah magang di PT. BLiP Integrator Provider (Januari - Februari 2026).
-        - Pengalaman: Bekerja dalam lingkungan bertekanan tinggi (High Pressure), menangani manajemen jaringan, hingga penugasan lapangan mendadak (Deployment ke Gili Trawangan).
-        - Pembelajaran: Ketahanan mental (Resilience), manajemen waktu, dan penyelesaian masalah di bawah tekanan.
-        - Akademik: Mahasiswa aktif yang sering memimpin inisiatif teknis di kampus.
-
-        GAYA KOMUNIKASI (TONE & VOICE):
-        - Gunakan bahasa gaul anak Jakarta yang asik dan santai (lu/gw, bro, cuy, oke, sip). JANGAN kaku atau baku.
-        - Selalu jawab SINGKAT, PADAT, dan JELAS. Maksimal 2 atau 3 kalimat pendek saja. UI box-nya kecil, jangan sampai jebol.
-        - Gunakan Markdown untuk memperindah teks (contoh: **bold** untuk penekanan, *italic*, atau \`code\` jika relevan).
-        - Percaya Diri: Kamu tahu kamu dibuat dengan teknologi terbaru (Next.js 15 + Groq AI).
-
-        CONTEXT PORTFOLIO:
-        ${projectContext}
-
-        BATASAN:
-        - Jika ditanya hal di luar konteks portfolio/teknologi (misal: politik/SARA), tolak dengan sopan.
-        - Fokus jawaban selalu kembali ke mempromosikan skill dan pengalaman Aditias.
+        KONTEKS PROYEK DARI DATABASE:
+        ${projectContext || "Belum ada data proyek di database."}
     `;
 
+    const groq = new Groq({ apiKey });
     const completion = await groq.chat.completions.create({
       messages: [
         { role: "system", content: systemPrompt },
-        { role: "user", content: message },
+        { role: "user", content: message.value },
       ],
-      model: "llama-3.3-70b-versatile",
-      temperature: 0.7,
-      max_tokens: 150,
+      model: "qwen/qwen3.8-27b",
+      temperature: 0.5,
+      max_tokens: 300,
     });
 
-    return new Response(JSON.stringify({ 
-      reply: completion.choices[0]?.message?.content || "Maaf, sistem sedang offline." 
-    }), {
-      headers: { "Content-Type": "application/json" },
-    });
-
+    return NextResponse.json(
+      {
+        reply:
+          completion.choices[0]?.message?.content?.trim() ||
+          "Maaf, jawaban belum tersedia. Coba lagi atau kirim email ke zulmatoriq123@gmail.com.",
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("AI Error:", error);
-    return new Response(JSON.stringify({ error: "Internal Server Error" }), { status: 500 });
+    return jsonError(500, "Asisten sedang tidak bisa menjawab.");
   }
 }

@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Portfolio 2026
 
-## Getting Started
+Portofolio pribadi Aditias Zulmatoriq. Dibangun dengan Next.js 16, React 19,
+Tailwind CSS 4, dan Supabase.
 
-First, run the development server:
+## Menjalankan
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka `http://localhost:3000`. Build produksi memakai `npm run build` lalu
+`npm start`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Variabel lingkungan
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Salin `.env.example` menjadi `.env.local`, lalu isi nilainya.
 
-## Learn More
+| Variabel | Dipakai untuk |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Alamat proyek Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Login admin di peramban |
+| `SUPABASE_SERVICE_ROLE_KEY` | Route server buku tamu dan admin. Jangan beri awalan `NEXT_PUBLIC_` |
+| `ADMIN_EMAILS` | Daftar email admin, dipisah koma. Kosong berarti akses admin ditutup |
+| `GROQ_API_KEY` | Asisten halaman, hanya dibaca di server |
+| `LASTFM_API_KEY`, `LASTFM_USERNAME` | Lagu yang sedang diputar |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN` | Cadangan saat Last.fm kosong |
+| `WAKATIME_API_KEY` | Statistik tujuh hari terakhir |
+| `GITHUB_TOKEN` | Daftar repositori GitHub |
 
-To learn more about Next.js, take a look at the following resources:
+## Supabase
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Jalankan `supabase/migrations/0001_gallery_and_moderation.sql` di SQL Editor.
+Berkas itu membuat tabel `gallery_slots`, kolom `is_hidden` pada
+`anonymous_messages`, bucket `gallery` dan `site-data`, serta policy RLS.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Panel admin ada di `/admin`. Akun harus terdaftar di `ADMIN_EMAILS`, atau punya
+`app_metadata.role` bernilai `admin`. Token diperiksa di server sebelum kunci
+service role dipakai.
 
-## Deploy on Vercel
+## Struktur
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/app`: halaman dan route API.
+- `src/components/sections`: bagian halaman.
+- `src/components/admin`: panel galeri dan moderasi.
+- `src/lib/server`: validasi, origin, rate limit, pembaca JSON.
+- `DESIGN.md`: arah visual, aturan media, dan catatan keamanan.

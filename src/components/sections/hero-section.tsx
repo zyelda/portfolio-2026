@@ -1,93 +1,154 @@
-"use client";
-
 import Image from "next/image";
 import { CodingStats } from "@/components/coding-stats";
+import { GalleryStrip } from "@/components/gallery-strip";
 import MagneticSocials from "@/components/ui/magnetic-socials";
 import { SpotifyNowPlaying } from "@/components/ui/spotify-now-playing";
+import {
+  LandscapeArt,
+  ParallaxLandscape,
+} from "@/components/motion/parallax-landscape";
+import { TornEdgeVertical } from "@/components/ui/torn-edge-vertical";
+import { mailtoHref } from "@/lib/content";
 
 export default function HeroSection() {
-    const scrollToProjects = () => {
-    const element = document.getElementById('projects');
-    if (element) {
-        element.scrollIntoView({ behavior: "smooth" });
-    }
-    };
+  return (
+    <section
+      id="home"
+      className="paper-grain-hero relative overflow-hidden bg-paper pt-[68px]"
+    >
+      {/* Lanskap desktop: hanya ilustrasi yang bergerak saat scroll. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[68px] right-0 bottom-0 z-0 hidden w-[64%] lg:block"
+      >
+        <ParallaxLandscape />
+      </div>
 
-    const handleContact = () => {
-    window.open("https://wa.me/6285237949283", "_blank");
-    };
+      {/* Lembar kertas di kiri: menjaga teks tetap di atas bidang bersih. */}
+      <div
+        aria-hidden="true"
+        className="paper-grain-hero absolute inset-y-0 left-0 z-[5] hidden w-[58%] bg-paper lg:block"
+      >
+        <TornEdgeVertical side="right" />
+      </div>
 
-    return (
-    <section className="relative flex flex-col items-center justify-center min-h-[90vh] px-4 pt-20">
-        <div className="absolute inset-0 z-0 h-full w-full bg-background bg-grid-white/[0.05]"></div>
-        <div className="absolute pointer-events-none inset-0 flex items-center justify-center bg-background [mask-image:radial-gradient(ellipse_at_center,transparent_20%,black)]"></div>
-
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12 max-w-6xl mx-auto items-center">
-        
-        <div className="text-left space-y-8 order-2 lg:order-1">
-            <div className="inline-block px-3 py-1 text-xs font-mono text-green-500 bg-green-500/10 rounded-full border border-green-500/20 animate-pulse">
-            ● ONLINE
-            </div>
-            <h1 className="text-5xl md:text-7xl font-black tracking-tighter">
-            BUILDING <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-purple-600">
-                DIGITAL REALITY.
-            </span>
-            </h1>
-            <p className="max-w-md text-muted-foreground text-lg">
-            Fullstack Developer & Tech Enthusiast. Membangun arsitektur web modern.
-            </p>
-            <MagneticSocials />
-
-            <div className="flex gap-4 pt-4">
-            <button 
-                onClick={scrollToProjects}
-                className="px-8 py-3 bg-foreground text-background font-bold rounded-lg hover:scale-105 active:scale-95 transition-transform duration-200"
-            >
-                View Projects
-            </button>
-            <button 
-                onClick={handleContact}
-                className="px-8 py-3 border border-border/50 bg-background/50 backdrop-blur rounded-lg hover:bg-secondary/50 transition-colors"
-            >
-                Contact Me
-            </button>
-            </div>
-        </div>
-
-        <div className="relative order-1 lg:order-2 flex flex-col items-center lg:items-end space-y-6">
-
-            <div className="relative w-64 h-64 md:w-80 md:h-80 group">
-            <div className="absolute -inset-1 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-full blur-2xl opacity-40 group-hover:opacity-70 transition duration-500 animate-pulse"></div>
-            <div className="relative w-full h-full rounded-full border-2 border-white/10 overflow-hidden bg-background shadow-2xl">
-                <Image 
-                src="/profile-v2.jpeg" 
-                alt="Profile Picture"
-                fill
-                className="object-cover hover:scale-110 transition-transform duration-500"
-                priority
-                sizes="(max-w-768px) 100vw, (max-w-1200px) 50vw, 33vw"
+      <div className="relative z-10 mx-auto max-w-[1200px] px-5 md:px-8">
+        <div className="grid min-h-[calc(92vh-68px)] grid-cols-12 items-end gap-x-6">
+          <div className="relative z-20 col-span-12 pt-20 pb-14 lg:col-span-7 lg:pt-28 lg:pb-24">
+            <h1 className="type-display text-balance">
+              coding ={" "}
+              <span className="relative isolate inline-block">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-[0.08em] -z-10 h-[0.3em] bg-sun"
                 />
+                slow living
+              </span>
+            </h1>
+
+            <p className="type-lede mt-9 text-ink-70">
+              Saya Aditias Zulmatoriq, software engineer dari Mataram. Saya
+              membangun aplikasi web, mulai dari database sampai tampilan,
+              dengan fokus pada kode yang rapi, fitur yang berjalan dengan baik,
+              dan pengalaman pengguna yang nyaman.
+            </p>
+
+            <div className="mt-10 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+              <a
+                href="#projects"
+                className="press inline-flex min-h-12 items-center justify-center border-2 border-ink bg-ink px-7 py-3 text-[15px] font-medium text-paper shadow-print hover:bg-pine"
+              >
+                Lihat repositori terbaru
+              </a>
+              <a
+                href={mailtoHref("Brief proyek")}
+                className="press inline-flex min-h-12 items-center justify-center border-2 border-ink bg-paper px-7 py-3 text-[15px] font-medium text-ink hover:bg-sun"
+              >
+                Kirim brief lewat email
+              </a>
             </div>
 
-            <div className="absolute bottom-4 -left-4 bg-background/80 backdrop-blur border border-border px-4 py-2 rounded-lg text-xs font-mono shadow-lg">
-                Aditias Zulmatoriq
-                <br/>
-                <span className="text-green-500">● Available for Hire</span>
-                </div>
+            <div className="mt-12">
+              <MagneticSocials />
             </div>
-            
+          </div>
 
-            <div className="relative w-full max-w-xs">
-                <div className="relative bg-background border border-border rounded-xl shadow-2xl overflow-hidden p-1">
-                <SpotifyNowPlaying />
-                <CodingStats />
-                </div>
+          <div className="relative z-10 col-span-12 pb-12 lg:col-span-5 lg:pb-24">
+            {/*
+              Lanskap mobile berada di dalam kolom potret, bukan sebagai strip
+              terpisah. Lapisan ini z-0 dan figure z-10, jadi gunung dan
+              matahari tetap di belakang foto pada semua lebar layar.
+            */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-[-14%] bottom-0 z-0 h-[clamp(230px,32vh,330px)] lg:hidden"
+            >
+              <LandscapeArt sunOffset={380} />
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-paper via-paper/70 to-transparent"
+              />
             </div>
 
+            <figure className="relative z-10 mx-auto w-[72%] max-w-[340px] rotate-[-1.5deg] border-2 border-ink bg-paper-warm p-3 shadow-print-lg sm:w-[58%] lg:mx-0 lg:ml-auto lg:w-full">
+              <div className="relative aspect-[3/4] overflow-hidden bg-paper">
+                <Image
+                  src="/profile-duotone.webp"
+                  alt="Potret Aditias Zulmatoriq memakai kaus putih di dalam ruangan"
+                  fill
+                  priority
+                  sizes="(max-width: 640px) 72vw, (max-width: 1024px) 58vw, 340px"
+                  className="object-cover object-top"
+                />
+                <div
+                  aria-hidden="true"
+                  className="halftone pointer-events-none absolute inset-0 text-ink/25"
+                />
+              </div>
+
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-3 left-6 z-20 h-6 w-24 -rotate-6 border border-ink/10 bg-sun/70"
+                style={{
+                  clipPath:
+                    "polygon(2% 4%, 96% 0, 100% 88%, 94% 100%, 4% 96%, 0 16%)",
+                }}
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-3 bottom-16 z-20 h-6 w-20 rotate-3 border border-ink/10 bg-sky/80"
+                style={{
+                  clipPath:
+                    "polygon(4% 0, 100% 6%, 96% 94%, 2% 100%, 0 12%)",
+                }}
+              />
+
+              <figcaption className="flex items-center justify-between gap-2 pt-3 font-label text-[11px] text-ink-70">
+                <span>Potret</span>
+                <span>2026</span>
+              </figcaption>
+            </figure>
+          </div>
         </div>
+      </div>
 
+      <div
+        role="region"
+        aria-label="Instrumen"
+        className="relative z-20 border-y border-ink/20 bg-paper"
+      >
+        <div className="mx-auto max-w-[1200px] px-5 py-9 md:px-8 md:py-11">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="min-w-0 lg:col-span-5">
+              <SpotifyNowPlaying />
+            </div>
+            <div className="min-w-0 lg:col-span-7">
+              <CodingStats />
+              <GalleryStrip />
+            </div>
+          </div>
         </div>
+      </div>
     </section>
   );
 }

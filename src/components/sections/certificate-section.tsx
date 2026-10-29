@@ -1,134 +1,166 @@
 "use client";
 
-import React, { useState, useRef } from "react";
-import { motion, useMotionTemplate, useMotionValue, useSpring } from "framer-motion";
-import { Award, ExternalLink, X } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { useRef, useState } from "react";
 import certsData from "@/data/certificates.json";
+import { PlateHeader } from "@/components/ui/plate-header";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
+import { DocumentIcon } from "@/components/ui/field-icons";
 
 interface Certificate {
   title: string;
   issuer: string;
   date: string;
+  credentialId: string;
   description: string;
-  color: string;
   file: string;
 }
 
 export default function CertificateSection() {
-  const [selectedCert, setSelectedCert] = useState<string | null>(null);
-
+  const [selected, setSelected] = useState<Certificate | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const certificates = certsData as Certificate[];
 
   return (
-    <section className="py-24 px-4 max-w-6xl mx-auto">
-      <div className="mb-12">
-        <h2 className="text-3xl font-bold tracking-tight mb-4 flex items-center gap-2">
-          <Award className="w-8 h-8 text-primary" />
-          <span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-500 to-purple-600">
-            Certified Competence
-          </span>
-        </h2>
-        <p className="text-muted-foreground">
-          Klik kartu untuk melihat dokumen sertifikat asli (PDF).
-        </p>
+    <section
+      id="certificates"
+      className="paper-grain relative bg-paper py-[var(--space-section)]"
+    >
+      <div className="relative z-10 mx-auto max-w-[1200px] px-5 md:px-8">
+        <PlateHeader
+          plate="Kredensial"
+          title="Dokumen dan kredensial."
+          standfirst="Empat kelas yang selesai, masing-masing dengan nomor kredensial dan PDF asli. Buka dokumennya kalau perlu diperiksa."
+        />
+
+        <ol className="border-t-2 border-ink">
+          {certificates.map((cert, index) => (
+            <li
+              key={cert.credentialId}
+              className="border-b border-ink/25 transition-colors hover:bg-paper-warm"
+            >
+              <div className="grid grid-cols-12 items-baseline gap-x-5 gap-y-5 px-1 py-9 md:gap-x-6 md:py-10">
+                <p className="col-span-2 font-label text-[11px] text-ink-70 md:col-span-1">
+                  {String(index + 1).padStart(2, "0")}
+                </p>
+
+                <div className="col-span-10 md:col-span-5">
+                  <h3 className="font-display text-[clamp(1.35rem,2vw,1.6rem)] leading-snug font-semibold">
+                    {cert.title}
+                  </h3>
+                  <p className="type-note mt-2 max-w-[46ch] text-ink-70">
+                    {cert.issuer}
+                  </p>
+                </div>
+
+                <div className="col-span-6 md:col-span-3">
+                  <p className="font-label text-[11px] text-ink-70">Terbit</p>
+                  <p className="mt-1.5 text-[15px] tnum">{cert.date}</p>
+                  <p className="mt-2 font-label text-[11px] break-all text-ink-70">
+                    ID {cert.credentialId}
+                  </p>
+                </div>
+
+                <div className="col-span-6 md:col-span-3 md:text-right">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      triggerRef.current = event.currentTarget;
+                      setSelected(cert);
+                    }}
+                    className="press inline-flex min-h-11 items-center justify-center gap-2 border-2 border-ink bg-paper px-4 py-2 text-[15px] font-medium shadow-print-sm hover:bg-sun"
+                  >
+                    <DocumentIcon className="h-4 w-4" />
+                    Buka PDF
+                  </button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {certificates.map((cert, i) => (
-          <div key={i} onClick={() => setSelectedCert(cert.file)}>
-            <TiltCard cert={cert} />
+      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            if (!triggerRef.current) return;
+            event.preventDefault();
+            triggerRef.current.focus();
+          }}
+          className="flex h-[85vh] max-w-4xl flex-col gap-0 overflow-hidden border-2 border-ink bg-paper p-0 shadow-print-lg [&>button]:hidden"
+        >
+          <VisuallyHidden>
+            <DialogTitle>{selected?.title ?? "Dokumen sertifikat"}</DialogTitle>
+            <DialogDescription>
+              Pratinjau PDF sertifikat. Tekan Escape untuk menutup dialog.
+            </DialogDescription>
+          </VisuallyHidden>
+
+          <div className="flex items-center justify-between gap-4 border-b border-ink/25 bg-paper-warm px-5 py-4 md:px-6">
+            <div className="min-w-0">
+              <p className="font-label text-[11px] text-ink-70">
+                Dokumen / PDF
+              </p>
+              <p className="mt-1 truncate text-[15px] font-medium">
+                {selected?.title}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="press flex h-12 w-12 shrink-0 items-center justify-center border-2 border-ink bg-paper text-lg leading-none hover:bg-sun"
+              aria-label="Tutup dokumen"
+            >
+              &times;
+            </button>
           </div>
-        ))}
-      </div>
 
-      {/* MODAL PDF VIEWER */}
-      <Dialog open={!!selectedCert} onOpenChange={() => setSelectedCert(null)}>
-        <DialogContent className="max-w-4xl h-[85vh] p-0 bg-background border-border overflow-hidden flex flex-col [&>button]:hidden">
-            
-            <VisuallyHidden>
-                <DialogTitle>Certificate Viewer</DialogTitle>
-            </VisuallyHidden>
+          <div className="relative flex-1 bg-sky/30">
+            {selected ? (
+              <iframe
+                src={`${selected.file}#toolbar=0&navpanes=0`}
+                className="hidden h-full w-full border-0 md:block"
+                title={`Dokumen ${selected.title}`}
+              />
+            ) : null}
 
-            <div className="flex justify-between items-center p-4 border-b border-border bg-muted/50 backdrop-blur">
-                <span className="text-sm font-mono text-muted-foreground">DOC VIEWER</span>
-                <button 
-                    onClick={() => setSelectedCert(null)}
-                    className="p-2 hover:bg-muted text-foreground rounded-full transition-colors"
+            <div className="flex h-full flex-col items-start justify-center gap-5 px-6 md:hidden">
+              <p className="font-label text-[11px] text-ink-70">
+                Pratinjau dokumen
+              </p>
+              <p className="type-detail text-ink">
+                Pratinjau PDF tidak tersedia di layar kecil. Buka dokumennya di
+                tab baru untuk membaca seluruh halaman.
+              </p>
+              {selected ? (
+                <a
+                  href={selected.file}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="press inline-flex min-h-11 items-center justify-center gap-2 border-2 border-ink bg-ink px-5 py-2 text-[15px] font-medium text-paper shadow-print-sm hover:bg-pine"
                 >
-                    <X className="w-5 h-5" />
-                </button>
+                  <DocumentIcon className="h-4 w-4" />
+                  Buka PDF di tab baru
+                </a>
+              ) : null}
             </div>
-            
-            <div className="flex-1 w-full h-full bg-secondary/20 dark:bg-zinc-900 relative">
-                {selectedCert ? (
-                    <iframe 
-                        src={`${selectedCert}#toolbar=0&navpanes=0`} 
-                        className="w-full h-full border-none"
-                        title="Certificate PDF"
-                    />
-                ) : (
-                    <div className="flex items-center justify-center h-full text-muted-foreground">
-                        File not found.
-                    </div>
-                )}
+          </div>
+
+          {selected ? (
+            <div className="hidden border-t border-ink/25 bg-paper px-5 py-2 md:block">
+              <a
+                href={selected.file}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ink-underline inline-flex min-h-11 items-center gap-2 font-label text-[11px] text-ink"
+              >
+                <DocumentIcon className="h-4 w-4" />
+                Buka di tab baru
+              </a>
             </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </section>
   );
 }
-
-function TiltCard({ cert }: { cert: Certificate }) {
-    const ref = useRef<HTMLDivElement>(null);
-    const x = useMotionValue(0);
-    const y = useMotionValue(0);
-    const xSpring = useSpring(x);
-    const ySpring = useSpring(y);
-    const transform = useMotionTemplate`rotateX(${xSpring}deg) rotateY(${ySpring}deg)`;
-  
-    const handleMouseMove = (e: React.MouseEvent) => {
-      if (!ref.current) return;
-      const rect = ref.current.getBoundingClientRect();
-      const width = rect.width;
-      const height = rect.height;
-      const mouseX = (e.clientX - rect.left) * 32.5;
-      const mouseY = (e.clientY - rect.top) * 32.5;
-      const rX = (mouseY / height - 32.5 / 2) * -1;
-      const rY = mouseX / width - 32.5 / 2;
-      x.set(rX);
-      y.set(rY);
-    };
-  
-    const handleMouseLeave = () => {
-      x.set(0);
-      y.set(0);
-    };
-  
-    return (
-      <motion.div
-        ref={ref}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        style={{ transformStyle: "preserve-3d", transform }}
-        className="relative h-64 w-full rounded-xl bg-card border border-border p-6 flex flex-col justify-between group cursor-pointer shadow-sm hover:shadow-xl hover:border-primary/30 transition-shadow dark:bg-gradient-to-br dark:from-zinc-900 dark:to-zinc-950 dark:border-zinc-800"
-      >
-        <div style={{ transform: "translateZ(50px)" }} className={`absolute -right-10 -top-10 w-32 h-32 bg-gradient-to-br ${cert.color} blur-[60px] opacity-20 group-hover:opacity-40 transition-opacity duration-500`}></div>
-        <div style={{ transform: "translateZ(20px)" }} className="relative z-10">
-          <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${cert.color} flex items-center justify-center mb-4 shadow-lg`}>
-            <Award className="text-white w-6 h-6" />
-          </div>
-          <h3 className="text-xl font-bold text-foreground mb-1">{cert.title}</h3>
-          <p className="text-sm text-muted-foreground font-mono">{cert.issuer} • {cert.date}</p>
-        </div>
-        <div style={{ transform: "translateZ(30px)" }} className="relative z-10">
-          <p className="text-sm text-muted-foreground/80 line-clamp-2 mb-4">{cert.description}</p>
-          <div className="flex items-center gap-2 text-xs font-bold text-foreground dark:text-white opacity-0 group-hover:opacity-100 transition-opacity translate-y-2 group-hover:translate-y-0 duration-300">
-            <span>VIEW DOCUMENT</span>
-            <ExternalLink className="w-3 h-3" />
-          </div>
-        </div>
-      </motion.div>
-    );
-  }

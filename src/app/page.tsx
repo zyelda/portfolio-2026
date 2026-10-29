@@ -4,26 +4,24 @@ import ProjectSection from "@/components/sections/project-section";
 import HeroSection from "@/components/sections/hero-section";
 import AboutSection from "@/components/sections/about-section";
 import CertificateSection from "@/components/sections/certificate-section";
-import StoicQuote from "@/components/ui/stoic-quote";
-import { TerminalHacking } from "@/components/ui/terminal-hacking";
-import { AnonymousForm } from "@/components/ui/anonymous-form";
+import { GuestbookSection } from "@/components/sections/guestbook-section";
+import ContactSection from "@/components/sections/contact-section";
+import { ChatWidget } from "@/components/chat-widget";
 
 export default function Home() {
   return (
-    <main className="relative min-h-screen w-full bg-background text-foreground selection:bg-primary/20">
+    <>
       <Navbar />
-      
-      <section id="home"><HeroSection /></section>
-      <StoicQuote />
-      <section id="about"><AboutSection /></section>
-      <section id="certificates"><CertificateSection /></section>
-      <div id="projects"><ProjectSection /></div>
-      <section className="w-full">
-        <TerminalHacking />
-      </section>
-      <AnonymousForm />
+
+      <HeroSection />
+      <AboutSection />
+      <ProjectSection />
+      <CertificateSection />
+      <GuestbookSection />
+      <ContactSection />
 
       <Footer />
-    </main>
+      <ChatWidget />
+    </>
   );
 }

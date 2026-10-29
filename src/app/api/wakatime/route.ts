@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
   const API_KEY = process.env.WAKATIME_API_KEY;
-  
+
   if (!API_KEY) {
-    return NextResponse.json({ error: "API Key missing" }, { status: 500 });
+    return NextResponse.json({ error: "API key WakaTime belum diisi." }, { status: 500 });
   }
 
   try {
@@ -13,9 +13,20 @@ export async function GET() {
       { next: { revalidate: 3600 } }
     );
 
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: "WakaTime tidak merespons." },
+        { status: 502 }
+      );
+    }
+
     const data = await response.json();
-    return NextResponse.json(data);
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch Wakatime" }, { status: 500 });
+    return NextResponse.json(data, {
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "WakaTime gagal dimuat." }, { status: 500 });
   }
 }

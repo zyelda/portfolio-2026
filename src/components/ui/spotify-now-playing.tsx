@@ -1,114 +1,433 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Music, ExternalLink } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { ArrowIcon } from "@/components/ui/field-icons";
+import { SpotifyMark } from "@/components/ui/brand-icons";
 
-export function SpotifyNowPlaying() {
-  const [data, setData] = useState<any>(null);
-  const [mounted, setMounted] = useState(false);
+type Track = {
+  title: string;
+  artist: string;
+  album?: string;
+  albumImageUrl?: string | null;
+  songUrl?: string | null;
+  progressMs?: number;
+  durationMs?: number;
+};
 
-  useEffect(() => {
-    setMounted(true);
-    const fetchNowPlaying = async () => {
-      try {
-        const res = await fetch("/api/now-playing");
-        const json = await res.json();
-        setData(json);
-      } catch (e) {
-        console.error("Lanyard fetch error");
-      }
-    };
+type RecentTrack = Track & {
+  playedAt?: string;
+};
 
-    fetchNowPlaying();
-    const interval = setInterval(fetchNowPlaying, 10000); 
-    return () => clearInterval(interval);
-  }, []);
+type Playback = {
+  status: "playing" | "last-played" | "idle" | "unavailable";
+  track?: Track;
+  source?: "spotify" | "lastfm";
+  playedAt?: string;
+  recent?: RecentTrack[];
+};
 
-  if (!mounted) return null;
+type ViewState = "loading" | "ready" | "error";
 
-  const isPlaying = data?.isPlaying;
+const SOURCE_LABEL: Record<string, string> = {
+  spotify: "Spotify",
+  lastfm: "Last.fm",
+};
+
+function formatPlayedAt(value?: string) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Makassar",
+  }).format(date);
+}
+
+function formatTime(ms?: number) {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return null;
+
+  const total = Math.floor(ms / 1000);
+  const minutes = Math.floor(total / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+
+  return `${minutes}:${seconds}`;
+}
+
+const Reel = memo(function Reel({ spinning }: { spinning: boolean }) {
+  const reduced = useReducedMotion();
 
   return (
-    <div className="w-full flex justify-center items-center py-4">
-      <a
-        href={isPlaying ? data.songUrl : "#"}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(
-          "group relative flex items-center gap-5 p-4 overflow-hidden transition-all duration-700",
-          "w-full max-w-[380px] rounded-[24px] border bg-card/20 backdrop-blur-2xl",
-          isPlaying 
-            ? "border-green-500/20 shadow-2xl shadow-green-500/5 cursor-pointer" 
-            : "cursor-default opacity-40 grayscale"
-        )}
-        onClick={(e) => !isPlaying && e.preventDefault()}
-      >
-        {/* --- AMBIENT GLOW EFFECT --- */}
-        {isPlaying && (
-          <>
-            {/* Cahaya Utama yang Berdenyut */}
-            <div className="absolute -left-20 -top-20 w-40 h-40 bg-green-500/10 rounded-full blur-[80px] animate-pulse" />
-            <div className="absolute -right-10 -bottom-10 w-32 h-32 bg-emerald-500/10 rounded-full blur-[60px] animate-pulse delay-700" />
-            
-            {/* Soft Glow di Area Tengah */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-green-500/[0.03] via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700" />
-          </>
+    <motion.svg
+      viewBox="0 0 40 40"
+      aria-hidden="true"
+      className="h-9 w-9"
+      animate={spinning && !reduced ? { rotate: 360 } : { rotate: 0 }}
+      transition={
+        spinning && !reduced
+          ? { repeat: Infinity, duration: 7, ease: "linear" }
+          : { duration: 0.2 }
+      }
+    >
+      <circle cx="20" cy="20" r="15" fill="var(--paper)" stroke="var(--ink)" strokeWidth="1.6" />
+      <circle cx="20" cy="20" r="5.5" fill="var(--ink)" />
+      {[0, 60, 120].map((angle) => (
+        <rect
+          key={angle}
+          x="19.2"
+          y="7"
+          width="1.6"
+          height="9"
+          fill="var(--ink)"
+          transform={`rotate(${angle} 20 20)`}
+        />
+      ))}
+      <circle cx="20" cy="20" r="15" fill="none" stroke="var(--ink)" strokeWidth="0.5" opacity="0.3" />
+    </motion.svg>
+  );
+});
+
+export function SpotifyNowPlaying() {
+  const [data, setData] = useState<Playback | null>(null);
+  const [view, setView] = useState<ViewState>("loading");
+  const [receivedAt, setReceivedAt] = useState<number | null>(null);
+  const progressRef = useRef<HTMLSpanElement>(null);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/now-playing", {
+        cache: "no-store",
+        signal,
+      });
+
+      if (!response.ok) throw new Error("Spotify tidak merespons");
+
+      const json = (await response.json()) as Playback;
+
+      if (json.status === "unavailable") {
+        setView("error");
+        setData(null);
+        setReceivedAt(null);
+        return;
+      }
+
+      setData(json);
+      setView("ready");
+      setReceivedAt(Date.now());
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setView("error");
+      setData(null);
+      setReceivedAt(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+
+    const interval = setInterval(() => load(), 20_000);
+
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [load]);
+
+  const track = data?.track;
+  const playing = data?.status === "playing";
+
+  const duration = track?.durationMs;
+  const durationMs =
+    typeof duration === "number" && duration > 0 ? duration : null;
+  const baseElapsed =
+    typeof track?.progressMs === "number" ? track.progressMs : null;
+  const hasProgress = playing && durationMs !== null && baseElapsed !== null;
+  const progress =
+    hasProgress && durationMs !== null && baseElapsed !== null
+      ? Math.min(100, Math.max(0, (baseElapsed / durationMs) * 100))
+      : 0;
+
+  /*
+    Ticker menulis langsung ke transform bilah lewat ref. Sebelumnya satu
+    setState per detik membangun ulang seluruh panel (daftar lima lagu ikut
+    dihitung ulang) padahal yang berubah hanya posisi bilah.
+  */
+  useEffect(() => {
+    if (!hasProgress || !receivedAt || durationMs === null) return;
+
+    const start = Date.now();
+    const initial = progress;
+
+    const tick = () => {
+      const node = progressRef.current;
+      if (!node) return;
+
+      const next = Math.min(
+        100,
+        initial + ((Date.now() - start) / durationMs) * 100
+      );
+      node.style.transform = `translateX(-${100 - next}%)`;
+    };
+
+    tick();
+    const interval = setInterval(tick, 1_000);
+
+    return () => clearInterval(interval);
+  }, [hasProgress, receivedAt, durationMs, progress]);
+
+  const playedAt = formatPlayedAt(data?.playedAt);
+  const source = data?.source ? SOURCE_LABEL[data.source] : null;
+  const sourceName = source ?? "Last.fm";
+  const recent = (data?.recent ?? []).slice(0, 5);
+
+  let statusText = "Memeriksa";
+  if (view === "error") statusText = "Tidak merespons";
+  if (view === "ready" && data?.status === "idle") statusText = "Belum ada lagu";
+  if (view === "ready" && data?.status === "playing") statusText = "Sedang diputar";
+  if (view === "ready" && data?.status === "last-played") {
+    statusText = "Terakhir diputar";
+  }
+
+  return (
+    <div className="relative">
+      <div className="flex items-center justify-between gap-3 border-b border-ink/25 pb-2 font-label text-[11px] text-ink-70">
+        <span className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`h-2 w-2 ${playing ? "bg-clay" : "bg-ink/30"}`}
+          />
+          Musik / {statusText}
+        </span>
+        <span>{sourceName}</span>
+      </div>
+
+      <div className="mt-3 flex min-h-[112px] items-center gap-4 border-2 border-ink bg-paper-warm p-3">
+        {track?.albumImageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={track.albumImageUrl}
+            alt={`Sampul album ${track.album ?? track.title}`}
+            width={72}
+            height={72}
+            className="h-[72px] w-[72px] shrink-0 border border-ink object-cover grayscale"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="halftone flex h-[72px] w-[72px] shrink-0 items-center justify-center border border-ink/40 bg-paper text-ink-70"
+          >
+            <span className="font-label text-[11px]">Musik</span>
+          </span>
         )}
 
-        {/* --- VINYL DISK --- */}
-        <div className="relative z-20 w-16 h-16 shrink-0 flex items-center justify-center">
-          {isPlaying ? (
-            <div className="relative w-full h-full p-1 rounded-full bg-black/40 border border-white/10 shadow-[0_0_15px_rgba(34,197,94,0.2)] animate-[spin_12s_linear_infinite]">
-              <img
-                src={data.albumImageUrl}
-                alt={data.album}
-                className="w-full h-full object-cover rounded-full opacity-90"
+        <div className="min-w-0 flex-1">
+          {view === "loading" ? (
+            <p className="font-label text-[11px] text-ink-70" aria-live="polite">
+              Memeriksa pemutar
+            </p>
+          ) : null}
+
+          {view === "error" ? (
+            <div aria-live="polite">
+              <p className="type-note text-ink">Pemutar tidak merespons.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("loading");
+                  load();
+                }}
+                className="font-label mt-2 min-h-11 text-[11px] text-ink underline decoration-clay decoration-2 underline-offset-4 hover:text-clay"
+              >
+                Coba lagi
+              </button>
+            </div>
+          ) : null}
+
+          {view === "ready" && !track ? (
+            <div aria-live="polite">
+              <p className="type-note text-ink">Belum ada lagu hari ini.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("loading");
+                  load();
+                }}
+                className="font-label mt-2 min-h-11 text-[11px] text-ink underline decoration-clay decoration-2 underline-offset-4 hover:text-clay"
+              >
+                Periksa lagi
+              </button>
+            </div>
+          ) : null}
+
+          {track ? (
+            <div>
+              <p className="truncate font-display text-[1.15rem] leading-tight font-semibold text-ink">
+                {track.title}
+              </p>
+              <p className="type-note mt-1 truncate text-ink-70">{track.artist}</p>
+              {data?.status === "last-played" ? (
+                <p className="font-label mt-2 text-[11px] text-ink-70">
+                  {playedAt ? `Diputar ${playedAt}` : "Tidak sedang diputar"}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {track?.songUrl ? (
+          <a
+            href={track.songUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Buka ${track.title} di ${sourceName}`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center border border-ink/30 text-ink transition-colors hover:border-ink hover:bg-sun"
+          >
+            <ArrowIcon className="h-4 w-4" />
+          </a>
+        ) : null}
+      </div>
+
+      {hasProgress ? (
+        <div className="mt-3">
+          <div
+            className="relative h-1.5 w-full overflow-hidden bg-ink/15"
+            role="progressbar"
+            aria-label="Posisi lagu"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress)}
+            aria-valuetext={`${formatTime(baseElapsed ?? 0) ?? "0:00"} dari ${
+              formatTime(durationMs ?? 0) ?? "0:00"
+            }`}
+          >
+            <span
+              ref={progressRef}
+              className="pencil-hatch absolute inset-y-0 left-0 w-full text-clay"
+              style={{ transform: `translateX(-${100 - progress}%)` }}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 right-0 w-[2px] -rotate-2 bg-clay"
               />
-              {/* Vinyl Grooves & Hole */}
-              <div className="absolute inset-0 rounded-full border-[8px] border-black/5 pointer-events-none" />
-              <div className="absolute inset-0 m-auto w-3.5 h-3.5 rounded-full bg-[#121212] border border-white/10 shadow-inner flex items-center justify-center">
-                 <div className="w-1 h-1 bg-white/20 rounded-full" />
-              </div>
-            </div>
-          ) : (
-            <div className="w-14 h-14 rounded-2xl bg-muted/10 flex items-center justify-center border border-white/5 shadow-inner">
-              <Music className="w-6 h-6 text-muted-foreground/20" />
-            </div>
-          )}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {playing && !hasProgress ? (
+        <div className="mt-3">
+          <div
+            className="relative h-1.5 w-full overflow-hidden bg-ink/15"
+            aria-hidden="true"
+          >
+            <span className="progress-indeterminate pencil-hatch absolute inset-y-0 left-0 w-1/3 text-clay" />
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex items-center justify-between gap-4 border-b border-ink/25 pb-2">
+        <div className="flex items-center gap-2" aria-hidden="true">
+          <Reel spinning={playing} />
+          <span className="h-px w-10 bg-ink/30 sm:w-16" />
+          <Reel spinning={playing} />
+        </div>
+        <span className="flex items-center gap-1.5 font-label text-[11px] text-ink-70">
+          <SpotifyMark className="h-3.5 w-3.5 text-ink opacity-70" />
+          Spotify
+        </span>
+      </div>
+
+      <div className="mt-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="font-label text-[11px] text-ink-70">5 terakhir</p>
+          {recent.length ? (
+            <p className="font-label text-[11px] text-ink-70">{sourceName}</p>
+          ) : null}
         </div>
 
-        {/* --- CONTENT --- */}
-        <div className="relative z-20 flex-1 min-w-0 flex flex-col justify-center">
-          <div className="flex items-center gap-2 mb-1">
-             <span className={cn(
-               "text-[9px] font-bold uppercase tracking-[0.3em]",
-               isPlaying ? "text-green-500/80 animate-pulse" : "text-muted-foreground/30"
-             )}>
-               {isPlaying ? "Vibing Now" : "Sleeping"}
-             </span>
-          </div>
+        {recent.length ? (
+          <ol aria-label="Lima lagu terakhir" className="mt-1">
+            {recent.map((item, index) => {
+              const date = formatPlayedAt(item.playedAt);
 
-          <h4 className="text-[14px] font-bold truncate text-foreground/90 group-hover:text-green-400 transition-colors duration-500 tracking-tight">
-            {isPlaying ? data.title : "Not Playing"}
-          </h4>
-          <p className="text-[11px] text-muted-foreground/60 truncate font-medium mt-0.5">
-            {isPlaying ? data.artist : "Spotify"}
+              const row = (
+                <>
+                  <span className="w-4 shrink-0 font-mono text-[11px] text-ink-70">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+
+                  {item.albumImageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.albumImageUrl}
+                      alt=""
+                      aria-hidden="true"
+                      width={32}
+                      height={32}
+                      className="h-8 w-8 shrink-0 border border-ink/40 object-cover grayscale"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="pencil-hatch h-8 w-8 shrink-0 border border-ink/30 text-ink/40"
+                    />
+                  )}
+
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] leading-snug text-ink">
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[12.5px] leading-snug text-ink-70">
+                      {item.artist}
+                    </span>
+                  </span>
+
+                  {date ? (
+                    <span className="shrink-0 font-label text-[11px] whitespace-nowrap text-ink-70">
+                      {date}
+                    </span>
+                  ) : null}
+                </>
+              );
+
+              return (
+                <li
+                  key={`${item.title}-${item.artist}-${item.playedAt ?? index}`}
+                  className="border-b border-dashed border-ink/20 last:border-b-0"
+                >
+                  {item.songUrl ? (
+                    <a
+                      href={item.songUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Buka ${item.title} oleh ${item.artist} di ${sourceName}`}
+                      className="group flex min-h-11 items-center gap-2.5 py-2 transition-colors hover:bg-sun/25"
+                    >
+                      {row}
+                      <ArrowIcon className="h-3.5 w-3.5 shrink-0 text-ink-70 transition-transform group-hover:-translate-y-0.5 group-hover:text-ink" />
+                    </a>
+                  ) : (
+                    <div className="flex min-h-11 items-center gap-2.5 py-2">
+                      {row}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-70" aria-live="polite">
+            {view === "loading"
+              ? "Memuat riwayat."
+              : view === "error"
+                ? "Riwayat belum bisa dimuat."
+                : "Belum ada riwayat lagu."}
           </p>
-        </div>
-
-        {/* --- ACTION ICON --- */}
-        {isPlaying && (
-          <div className="relative z-20 pr-1 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-x-4 group-hover:translate-x-0">
-             <ExternalLink className="w-4 h-4 text-green-500/50" />
-          </div>
         )}
-
-        {/* --- BOTTOM BORDER BEAM --- */}
-        {isPlaying && (
-          <div className="absolute bottom-0 left-0 h-[1.5px] w-full bg-gradient-to-r from-transparent via-green-500/20 to-transparent" />
-        )}
-      </a>
+      </div>
     </div>
   );
 }

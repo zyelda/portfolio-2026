@@ -1,17 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"; 
+import { useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-import { X, Github, ArrowUpRight } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowIcon, BranchIcon } from "@/components/ui/field-icons";
 
 export interface Project {
   id: number;
   title: string;
-  description: string;
-  original_desc?: string | null;
   tech_stack: string[];
   repo_link: string;
   demo_link?: string | null;
@@ -21,163 +18,233 @@ export interface Project {
   topics?: string[];
 }
 
+function ProjectPlate({
+  project,
+  index,
+  narrow,
+  onOpen,
+}: {
+  project: Project;
+  index: number;
+  narrow: boolean;
+  onOpen: (project: Project, trigger: HTMLButtonElement) => void;
+}) {
+  const [active, setActive] = useState(false);
+  const reduced = useReducedMotion();
+
+  return (
+    <article
+      className={[
+        "relative col-span-12 border-t border-paper/25 pt-[var(--space-item)]",
+        narrow ? "lg:col-span-5 lg:col-start-8 lg:mt-[var(--space-block)]" : "lg:col-span-7",
+      ].join(" ")}
+    >
+      <motion.div
+        className="relative"
+        animate={active && !reduced ? "hover" : "rest"}
+        variants={{
+          rest: { x: 0, y: 0 },
+          hover: { x: -3, y: -3 },
+        }}
+        transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+        onHoverStart={() => setActive(true)}
+        onHoverEnd={() => setActive(false)}
+        onFocusCapture={() => setActive(true)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setActive(false);
+          }
+        }}
+      >
+        {/* Halftone terakota muncul dari kanan: warna kedua saat kertas digeser. */}
+        <motion.span
+          aria-hidden="true"
+          className="halftone-lg pointer-events-none absolute inset-y-0 right-0 w-2/5 text-clay"
+          style={{
+            maskImage: "linear-gradient(to left, black, transparent)",
+            WebkitMaskImage: "linear-gradient(to left, black, transparent)",
+          }}
+          animate={{ opacity: active ? 0.55 : 0, x: active ? 0 : 12 }}
+          transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+
+        <div className="relative grid grid-cols-12 items-baseline gap-x-5 gap-y-5">
+          <p className="font-label col-span-2 text-[11px] text-paper/60 md:col-span-1">
+            {String(index + 1).padStart(2, "0")}
+          </p>
+
+          <div className="col-span-10 md:col-span-11">
+            <h3 className="type-plate text-paper lowercase first-letter:uppercase">
+              {project.title}
+            </h3>
+
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-paper/15 pt-4 font-label text-[11px] text-paper/60">
+              <span>
+                {project.tech_stack?.length
+                  ? project.tech_stack.join(" / ")
+                  : "Bahasa tidak tercatat"}
+              </span>
+              {project.last_updated ? (
+                <span className="tnum">Diperbarui {project.last_updated}</span>
+              ) : null}
+              {typeof project.stars === "number" && project.stars > 0 ? (
+                <span>{project.stars} bintang di GitHub</span>
+              ) : null}
+              <span className="ml-auto inline-flex items-center gap-2 text-paper underline decoration-sun decoration-2 underline-offset-4">
+                Buka detail
+                <ArrowIcon className="h-4 w-4" />
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={(event) => onOpen(project, event.currentTarget)}
+          className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-sun"
+          aria-label={`Buka detail proyek ${project.title}`}
+        />
+      </motion.div>
+    </article>
+  );
+}
+
 export default function ProjectClientView({ projects }: { projects: Project[] }) {
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  if (!projects.length) {
+    return (
+      <div className="border-y border-paper/25 py-14">
+        <div className="flex items-start gap-4">
+          <BranchIcon className="mt-1 h-6 w-6 text-paper/60" />
+          <p className="type-body max-w-[52ch] text-paper/75">
+            GitHub tidak bisa dihubungi saat ini. Repositori lengkap tetap bisa
+            dibuka langsung di profil GitHub.
+          </p>
+        </div>
+        <a
+          href="https://github.com/zyelda"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="press mt-8 inline-flex min-h-11 items-center gap-2 border-2 border-paper px-5 py-2 text-[15px] font-medium text-paper hover:bg-sun hover:text-ink"
+        >
+          Buka github.com/zyelda
+          <ArrowIcon className="h-4 w-4" />
+        </a>
+      </div>
+    );
+  }
 
   return (
     <>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-12 gap-x-6">
         {projects.map((project, index) => (
-          <div 
-            key={project.id} 
-            onClick={() => setSelectedProject(project)}
-            className="cursor-pointer"
-          >
-            <SimpleProjectCard project={project} index={index} />
-          </div>
+          <ProjectPlate
+            key={project.id}
+            project={project}
+            index={index}
+            narrow={index % 2 !== 0}
+            onOpen={(item, trigger) => {
+              triggerRef.current = trigger;
+              setSelectedProject(item);
+            }}
+          />
         ))}
       </div>
 
-      <Dialog open={!!selectedProject} onOpenChange={() => setSelectedProject(null)}>
-        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-background border-border/50 rounded-2xl h-[85vh] md:h-auto flex flex-col [&>button]:hidden">
-            
-            <VisuallyHidden>
-                <DialogTitle>{selectedProject?.title}</DialogTitle>
-                <DialogDescription>Detail view for {selectedProject?.title}</DialogDescription>
-            </VisuallyHidden>
-            
-            {selectedProject && (
-                <div className="flex flex-col md:flex-row h-full">
-                    <div className="w-full md:w-1/3 bg-zinc-950 flex items-center justify-center relative overflow-hidden p-6 border-b md:border-b-0 md:border-r border-border/50">
-                        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 to-transparent" />
-                        
-                        <div className="relative z-10 text-center">
-                            <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-primary/20 to-purple-500/20 border border-white/10 flex items-center justify-center mb-4 mx-auto shadow-[0_0_30px_-10px_rgba(var(--primary),0.5)]">
-                                <span className="text-4xl font-black text-white/80 uppercase">
-                                    {selectedProject.title.substring(0, 2)}
-                                </span>
-                            </div>
-                            <div className="px-3 py-1 rounded-md border border-white/10 bg-white/5 text-[10px] font-mono text-muted-foreground inline-block">
-                                REPO ID: {selectedProject.id}
-                            </div>
-                        </div>
-                    </div>
+      <Dialog
+        open={!!selectedProject}
+        onOpenChange={(open) => !open && setSelectedProject(null)}
+      >
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            if (!triggerRef.current) return;
+            event.preventDefault();
+            triggerRef.current.focus();
+          }}
+          className="flex max-h-[88vh] w-full max-w-3xl flex-col gap-0 overflow-hidden border-2 border-ink bg-paper p-0 text-ink shadow-print-lg [&>button]:hidden"
+        >
+          <VisuallyHidden>
+            <DialogTitle>{selectedProject?.title}</DialogTitle>
+            <DialogDescription>
+              Detail proyek {selectedProject?.title}
+            </DialogDescription>
+          </VisuallyHidden>
 
-                    <div className="w-full md:w-2/3 p-6 md:p-8 flex flex-col h-full bg-background relative overflow-y-auto">
-                        
-                        <button 
-                            onClick={() => setSelectedProject(null)}
-                            className="absolute top-4 right-4 h-8 w-8 flex items-center justify-center rounded-full bg-secondary/50 hover:bg-destructive hover:text-white transition-all duration-200 z-10"
-                        >
-                            <X className="w-4 h-4" />
-                        </button>
-
-                        <div className="mt-2">
-                            <div className="flex items-center gap-2 mb-4">
-                                <span className="text-xs font-mono text-muted-foreground px-2 py-1 border border-border rounded">
-                                    Updated: {selectedProject.last_updated}
-                                </span>
-                                {selectedProject.stars ? (
-                                    <span className="text-xs font-mono text-yellow-500 px-2 py-1 border border-yellow-500/20 bg-yellow-500/10 rounded flex items-center gap-1">
-                                        ★ {selectedProject.stars}
-                                    </span>
-                                ) : null}
-                            </div>
-
-                            <h3 className="text-2xl md:text-3xl font-black mb-4 leading-tight tracking-tight">
-                                {selectedProject.title}
-                            </h3>
-                            
-                            <div className="space-y-6">
-                                <div>
-                                    <h4 className="text-xs font-mono text-muted-foreground mb-2 uppercase tracking-wider font-bold">
-                                        DESCRIPTION
-                                    </h4>
-                                    <p className="text-sm text-foreground/90 leading-relaxed border-l-2 border-primary pl-4 py-1 bg-secondary/5 italic">
-                                        "{selectedProject.description}"
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <h4 className="text-xs font-mono text-muted-foreground mb-2 uppercase tracking-wider font-bold">
-                                        TECH STACK
-                                    </h4>
-                                    <div className="flex flex-wrap gap-2">
-                                        {selectedProject.tech_stack?.map((tech) => (
-                                            <span key={tech} className="px-2.5 py-1 bg-secondary border border-border/50 rounded-md text-xs font-medium text-foreground/80">
-                                                {tech}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="mt-8 pt-6 border-t border-border/50 flex flex-col sm:flex-row gap-3">
-                            <Link 
-                                href={selectedProject.repo_link} 
-                                target="_blank"
-                                className="flex-1 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-border/50 bg-background/50 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 py-3 px-4 text-sm sm:text-base font-medium"
-                            >
-                                <Github className="w-4 h-4" />
-                                <span>Repository</span>
-                            </Link>
-                            
-                            {selectedProject.demo_link && (
-                                <Link 
-                                    href={selectedProject.demo_link} 
-                                    target="_blank"
-                                    className="flex-1 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-border/50 bg-background/50 hover:bg-secondary/50 hover:border-primary/50 transition-all duration-300 py-3 px-4 text-sm sm:text-base font-medium"
-                                >
-                                    <span>Demo</span>
-                                    <ArrowUpRight className="w-4 h-4" />
-                                </Link>
-                            )}
-                        </div>
-                    </div>
+          {selectedProject ? (
+            <>
+              <div className="flex items-start justify-between gap-4 border-b border-ink/25 bg-paper-warm px-6 py-5 md:px-8">
+                <div className="min-w-0">
+                  <p className="font-label text-[11px] text-ink-70">
+                    Repositori GitHub / {selectedProject.last_updated}
+                  </p>
+                  <p className="mt-2 truncate font-display text-xl font-semibold lowercase first-letter:uppercase">
+                    {selectedProject.title}
+                  </p>
                 </div>
-            )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedProject(null)}
+                  className="press flex h-12 w-12 shrink-0 items-center justify-center border-2 border-ink bg-paper text-lg leading-none hover:bg-sun"
+                  aria-label="Tutup detail proyek"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <div className="overflow-y-auto px-6 py-8 md:px-9 md:py-10">
+                <div className="grid grid-cols-1 gap-9 sm:grid-cols-2">
+                  <div>
+                    <h4 className="font-label border-b border-ink/25 pb-2 text-[11px] text-ink-70">
+                      Tech Stack
+                    </h4>
+                    <p className="type-detail mt-3">
+                      {selectedProject.tech_stack?.length
+                        ? selectedProject.tech_stack.join(", ")
+                        : "Tidak tercatat"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <h4 className="font-label border-b border-ink/25 pb-2 text-[11px] text-ink-70">
+                      Repositori
+                    </h4>
+                    <p className="type-detail mt-3">
+                      {selectedProject.last_updated
+                        ? `Terakhir diperbarui ${selectedProject.last_updated}.`
+                        : "Tanggal pembaruan tidak tercatat."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-10 flex flex-col gap-3 border-t border-ink/25 pt-6 sm:flex-row">
+                  <a
+                    href={selectedProject.repo_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="press inline-flex min-h-11 flex-1 items-center justify-center gap-2 border-2 border-ink bg-ink px-4 py-2 text-[15px] font-medium text-paper hover:bg-pine"
+                  >
+                    Baca kodenya
+                    <ArrowIcon className="h-4 w-4" />
+                  </a>
+                  {selectedProject.demo_link ? (
+                    <a
+                      href={selectedProject.demo_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="press inline-flex min-h-11 flex-1 items-center justify-center gap-2 border-2 border-ink bg-paper px-4 py-2 text-[15px] font-medium hover:bg-sun"
+                    >
+                      Buka situsnya
+                      <ArrowIcon className="h-4 w-4" />
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : null}
         </DialogContent>
       </Dialog>
     </>
   );
-}
-
-function SimpleProjectCard({ project, index }: { project: Project; index: number }) {
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            viewport={{ once: true }}
-            className="group relative h-full flex flex-col overflow-hidden rounded-2xl border border-border/50 bg-secondary/10 hover:border-primary/50 hover:bg-secondary/20 transition-all duration-300 min-h-[220px]"
-        >
-            <div className="p-6 flex flex-col flex-1">
-                <div className="flex justify-between items-start mb-4">
-                    <h3 className="text-lg font-bold group-hover:text-primary transition-colors line-clamp-1">
-                        {project.title}
-                    </h3>
-                    <ArrowUpRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity -translate-y-1 translate-x-1 group-hover:translate-y-0 group-hover:translate-x-0" />
-                </div>
-                
-                <p className="text-sm text-muted-foreground line-clamp-3 mb-4 flex-1">
-                    {project.description}
-                </p>
-                
-                <div className="flex flex-wrap gap-2 mt-auto">
-                    {project.tech_stack?.slice(0, 3).map((tech) => (
-                        <span key={tech} className="text-[10px] font-mono bg-background/50 px-2 py-1 rounded border border-border/30 text-muted-foreground">
-                            {tech}
-                        </span>
-                    ))}
-                    {(project.tech_stack?.length || 0) > 3 && (
-                        <span className="text-[10px] font-mono text-muted-foreground px-1 py-1">
-                            +{project.tech_stack!.length - 3}
-                        </span>
-                    )}
-                </div>
-            </div>
-        </motion.div>
-    )
 }
