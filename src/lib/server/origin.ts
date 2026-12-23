@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 
 /*
-  Penjaga origin untuk permintaan yang mengubah data. Route admin memakai
-  bearer token, bukan cookie, jadi ini lapisan tambahan, bukan satu-satunya
-  pertahanan. Permintaan tanpa origin (curl, health check) tetap dilayani
-  karena tidak membawa kredensial cookie.
+  Penjaga origin untuk permintaan yang mengubah data. Sesi admin disimpan di
+  cookie SameSite=Strict, jadi ini lapisan kedua. Permintaan tanpa origin
+  (curl, health check) tetap dilayani; tanpa cookie sesi, hak aksesnya sama
+  dengan pengunjung biasa.
 */
 
-export function isSameOrigin(req: Request) {
+function isSameOrigin(req: Request) {
   const site = req.headers.get("sec-fetch-site");
   if (site === "same-origin" || site === "none") return true;
   if (site === "cross-site" || site === "same-site") return false;

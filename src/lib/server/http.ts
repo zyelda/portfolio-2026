@@ -5,9 +5,9 @@ import { NextResponse } from "next/server";
   supaya badan besar ditolak sebelum diuraikan, lalu tipe isi dipastikan JSON.
 */
 
-export const MAX_JSON_BYTES = 16 * 1024;
+const MAX_JSON_BYTES = 16 * 1024;
 
-export type JsonBody =
+type JsonBody =
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; response: NextResponse };
 

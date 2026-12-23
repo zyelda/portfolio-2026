@@ -1,14 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Kid } from "@/components/tree/kid";
+import { Doodle, Underline } from "@/components/tree/sketch-bits";
+import { btn, inkLink } from "@/components/tree/ui";
+
+const COLORS = ["#fff3a6", "#ffd6e0", "#d4eaff", "#dcf5cf"];
+const TILTS = [-1.2, 0.9, -0.5, 1.3, -0.9];
 
 /*
-  Dua tab, bukan tiga: pesan yang tampil dan pesan yang disembunyikan.
-  Tidak ada pengelompokan berdasarkan umur lagi, karena yang perlu diputuskan
-  pemilik situs hanya "boleh tampil" atau "jangan tampil".
+  Dua kelompok: catatan yang tampil di pohon dan yang disembunyikan. Yang
+  perlu diputuskan pemilik situs hanya "boleh tampil" atau "jangan tampil".
 */
 
-export type AdminMessage = {
+type AdminMessage = {
   id: string;
   message: string;
   created_at: string;
@@ -31,10 +36,8 @@ function formatStamp(value: string) {
 }
 
 export function MessagePanel({
-  token,
   onUnauthorized,
 }: {
-  token: string;
   onUnauthorized: () => void;
 }) {
   const [messages, setMessages] = useState<AdminMessage[]>([]);
@@ -50,7 +53,6 @@ export function MessagePanel({
 
       try {
         const response = await fetch("/api/admin/messages", {
-          headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         });
 
@@ -60,19 +62,19 @@ export function MessagePanel({
         }
 
         const json = await response.json().catch(() => null);
-        if (!response.ok) throw new Error(json?.error ?? "Pesan gagal dimuat.");
+        if (!response.ok) throw new Error(json?.error ?? "Catatan gagal dimuat.");
 
         setMessages(Array.isArray(json?.messages) ? json.messages : []);
         setView("ready");
       } catch (error) {
         setNotice({
           tone: "error",
-          text: error instanceof Error ? error.message : "Pesan gagal dimuat.",
+          text: error instanceof Error ? error.message : "Catatan gagal dimuat.",
         });
         setView("error");
       }
     },
-    [token, onUnauthorized]
+    [onUnauthorized]
   );
 
   useEffect(() => {
@@ -101,10 +103,7 @@ export function MessagePanel({
     try {
       const response = await fetch("/api/admin/messages", {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: message.id, hidden: !message.is_hidden }),
       });
 
@@ -124,8 +123,8 @@ export function MessagePanel({
       setNotice({
         tone: "ok",
         text: json.is_hidden
-          ? "Pesan disembunyikan dari dinding publik."
-          : "Pesan tampil lagi di dinding publik.",
+          ? "Catatan disembunyikan dari pohon."
+          : "Catatan tampil lagi di pohon.",
       });
     } catch (error) {
       setNotice({
@@ -146,7 +145,6 @@ export function MessagePanel({
         `/api/admin/messages?id=${encodeURIComponent(message.id)}`,
         {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
         }
       );
 
@@ -156,15 +154,15 @@ export function MessagePanel({
       }
 
       const json = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(json?.error ?? "Pesan gagal dihapus.");
+      if (!response.ok) throw new Error(json?.error ?? "Catatan gagal dihapus.");
 
       setMessages((current) => current.filter((row) => row.id !== message.id));
       setConfirmId("");
-      setNotice({ tone: "ok", text: "Pesan terhapus dari database." });
+      setNotice({ tone: "ok", text: "Catatan dihapus." });
     } catch (error) {
       setNotice({
         tone: "error",
-        text: error instanceof Error ? error.message : "Pesan gagal dihapus.",
+        text: error instanceof Error ? error.message : "Catatan gagal dihapus.",
       });
     } finally {
       setBusyId("");
@@ -172,178 +170,80 @@ export function MessagePanel({
   };
 
   return (
-    <section aria-labelledby="admin-messages-title" className="mt-16">
-      <div className="flex flex-col gap-3 border-t-2 border-ink pt-8 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-label text-[11px] text-ink-70">Bagian 02</p>
-          <h2
-            id="admin-messages-title"
-            className="mt-1 font-display text-[1.7rem] leading-tight font-semibold"
-          >
-            Pesan di dinding
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={() => load()}
-          className="press inline-flex min-h-11 items-center justify-center self-start border-2 border-ink bg-paper px-4 text-sm font-medium text-ink shadow-print-sm hover:bg-sun"
-        >
+    <section aria-labelledby="admin-messages-title" className="mt-12">
+      <div data-ink="rule" aria-hidden="true" className="h-3" />
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h2 id="admin-messages-title" className="font-crayon text-[40px] leading-[46px]">
+          <Kid text="Catatan pengunjung" />
+        </h2>
+        <button type="button" onClick={() => load()} className={`${inkLink} text-[21px]`}>
           Muat ulang
+          <Underline />
         </button>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Kelompok pesan"
-        className="mt-6 flex flex-wrap items-end gap-2 border-b-2 border-ink"
-      >
+      <div role="group" aria-label="Kelompok catatan" className="mt-6 flex flex-wrap gap-4">
         {(
           [
-            { id: "visible" as const, label: "Publik", count: visible.length },
-            {
-              id: "hidden" as const,
-              label: "Disembunyikan",
-              count: hidden.length,
-            },
-          ]
-        ).map((item) => {
-          const active = tab === item.id;
-
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(item.id)}
-              className={`press -mb-0.5 min-h-11 border-2 border-ink px-3 text-sm font-medium ${
-                active
-                  ? "border-b-paper bg-paper text-ink"
-                  : "translate-y-[1px] border-b-transparent bg-transparent text-ink-70 hover:text-ink"
-              }`}
-            >
-              {item.label}
-              <span className="ml-2 font-mono text-[11px] text-ink-70 tnum">
-                {String(item.count).padStart(2, "0")}
-              </span>
-            </button>
-          );
-        })}
+            { id: "visible", label: "Tampil", count: visible.length },
+            { id: "hidden", label: "Disembunyikan", count: hidden.length },
+          ] as const
+        ).map((item) => (
+          <button key={item.id} type="button" aria-pressed={tab === item.id} onClick={() => setTab(item.id)} data-ink="button" data-soft={tab === item.id ? undefined : ""} className={`${btn} px-5`}>
+            {item.label} {item.count}
+          </button>
+        ))}
       </div>
 
-      <p role="status" aria-live="polite" className="mt-4 min-h-6 text-sm">
-        {notice ? (
-          <span
-            className={
-              notice.tone === "ok"
-                ? "border-l-2 border-pine pl-3 text-pine"
-                : "border-l-2 border-clay pl-3 text-clay"
-            }
-          >
-            {notice.text}
-          </span>
-        ) : null}
+      <p role="status" aria-live="polite" className="mt-5 min-h-7 text-[20px] leading-7">
+        {notice ? <span className={notice.tone === "ok" ? "text-[#1f6b34]" : "text-[#a3261f]"}>{notice.text}</span> : null}
       </p>
 
-      {view === "loading" ? (
-        <p className="font-mono text-[13px] text-ink-70">Memuat pesan.</p>
-      ) : null}
+      {view === "loading" ? <p className="font-crayon mt-4 text-[24px]">Memuat catatan</p> : null}
 
       {view === "error" ? (
-        <div className="border-l-2 border-clay pl-3">
-          <p className="text-sm text-clay">Pesan belum bisa dimuat.</p>
-          <button
-            type="button"
-            onClick={() => load()}
-            className="press mt-3 inline-flex min-h-11 items-center border-2 border-ink bg-paper px-4 text-sm font-medium shadow-print-sm hover:bg-sun"
-          >
-            Coba lagi
-          </button>
-        </div>
+        <button type="button" onClick={() => load()} data-ink="button" className={`${btn} mt-4`}>
+          Coba lagi
+        </button>
       ) : null}
 
       {view === "ready" && rows.length === 0 ? (
-        <div className="border-2 border-dashed border-ink/40 px-6 py-12 text-center">
-          <p className="font-display text-xl text-ink">
-            {tab === "visible" ? "Belum ada pesan publik." : "Tidak ada pesan tersembunyi."}
-          </p>
-          <p className="mt-1 text-sm text-ink-70">
-            {tab === "visible"
-              ? "Catatan baru dari buku tamu akan muncul di sini."
-              : "Pesan yang kamu sembunyikan bisa ditampilkan lagi dari tab ini."}
+        <div className="mt-4 flex items-center gap-6">
+          <Doodle name={tab === "visible" ? "star" : "cat"} className="h-[90px] w-[90px] shrink-0" />
+          <p className="max-w-[40ch] text-[21px] leading-8">
+            {tab === "visible" ? "Belum ada catatan. Tulisan pengunjung dari pohon akan muncul di sini." : "Tidak ada catatan yang disembunyikan."}
           </p>
         </div>
       ) : null}
 
       {view === "ready" && rows.length > 0 ? (
-        <ul className="mt-1">
-          {rows.map((message) => (
-            <li
-              key={message.id}
-              className="grid grid-cols-1 gap-3 border-b border-ink/25 py-5 sm:grid-cols-[9.5rem_1fr_auto] sm:gap-5"
-            >
-              <div>
-                <p className="font-label text-[11px] text-ink-70">
-                  {formatStamp(message.created_at)}
+        <ul className="mt-6 grid grid-cols-1 items-start gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map((message, i) => (
+            <li key={message.id}>
+              <article data-ink="note" data-seed={message.id} data-nail="top" data-color={COLORS[i % COLORS.length]} data-tilt={TILTS[i % TILTS.length]} className="px-6 pt-9 pb-5">
+                <p className="text-[22px] leading-8 break-words whitespace-pre-wrap">{message.message}</p>
+                <p className="mt-3 text-[17px] leading-6 text-[#4a443f]">
+                  <time dateTime={message.created_at}>{formatStamp(message.created_at)}</time>
                 </p>
-                <p
-                  className={`font-label mt-2 inline-block border px-1.5 py-0.5 text-[11px] ${
-                    message.is_hidden
-                      ? "border-clay text-clay"
-                      : "border-pine text-pine"
-                  }`}
-                >
-                  {message.is_hidden ? "Disembunyikan" : "Publik"}
-                </p>
-              </div>
-
-              <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-ink">
-                {message.message}
-              </p>
-
-              <div className="flex flex-wrap items-start gap-2 self-start">
-                <button
-                  type="button"
-                  onClick={() => moderate(message)}
-                  disabled={busyId === message.id}
-                  className={`press min-h-11 border-2 border-ink px-3 text-sm font-medium shadow-print-sm disabled:cursor-not-allowed disabled:opacity-50 ${
-                    message.is_hidden
-                      ? "bg-paper text-ink hover:bg-pine hover:text-paper"
-                      : "bg-paper text-ink hover:bg-sun"
-                  }`}
-                >
-                  {busyId === message.id
-                    ? "Menyimpan"
-                    : message.is_hidden
-                      ? "Tampilkan"
-                      : "Sembunyikan"}
+              </article>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-5">
+                <button type="button" onClick={() => moderate(message)} disabled={busyId === message.id} data-ink="button" data-soft className={`${btn} px-5`}>
+                  {busyId === message.id ? "Menyimpan" : message.is_hidden ? "Tampilkan" : "Sembunyikan"}
                 </button>
-
                 {confirmId === message.id ? (
-                  <span className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => remove(message)}
-                      disabled={busyId === message.id}
-                      className="press min-h-11 border-2 border-clay bg-clay px-3 text-sm font-medium text-paper disabled:opacity-50"
-                    >
-                      Yakin hapus
+                  <>
+                    <button type="button" onClick={() => remove(message)} disabled={busyId === message.id} data-ink="button" data-color="#f0a59e" data-base="#fde6e3" className={`${btn} px-5`}>
+                      Ya, hapus
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmId("")}
-                      className="min-h-11 px-2 text-sm text-ink-70 underline underline-offset-4 hover:text-ink"
-                    >
+                    <button type="button" onClick={() => setConfirmId("")} className={`${inkLink} px-1 text-[20px]`}>
                       Batal
+                      <Underline />
                     </button>
-                  </span>
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmId(message.id)}
-                    className="press min-h-11 border-2 border-ink bg-paper px-3 text-sm font-medium text-ink shadow-print-sm hover:bg-clay hover:text-paper"
-                  >
+                  <button type="button" onClick={() => setConfirmId(message.id)} className={`${inkLink} px-1 text-[20px]`}>
                     Hapus
+                    <Underline />
                   </button>
                 )}
               </div>

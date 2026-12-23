@@ -1,278 +1,71 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
 /*
-  Varian dan utilitas yang sebelumnya diimpor dari paket CLI shadcn. Isinya
-  kecil dan stabil, jadi disalin ke sini supaya paket CLI tidak ikut menjadi
-  dependency build.
+  Kertas gambar putih, tinta pensil hangat, dan dua huruf tulisan tangan.
+  Warna krayon hidup di dalam gambar (engine/palette.ts), bukan di sini.
 */
 @theme inline {
-  @keyframes accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(
-        --radix-accordion-content-height,
-        var(--accordion-panel-height, auto)
-      );
-    }
-  }
-
-  @keyframes accordion-up {
-    from {
-      height: var(
-        --radix-accordion-content-height,
-        var(--accordion-panel-height, auto)
-      );
-    }
-    to {
-      height: 0;
-    }
-  }
-}
-
-@custom-variant data-open {
-  &:where([data-state="open"]),
-  &:where([data-open]:not([data-open="false"])) {
-    @slot;
-  }
-}
-
-@custom-variant data-closed {
-  &:where([data-state="closed"]),
-  &:where([data-closed]:not([data-closed="false"])) {
-    @slot;
-  }
-}
-
-@custom-variant data-checked {
-  &:where([data-state="checked"]),
-  &:where([data-checked]:not([data-checked="false"])) {
-    @slot;
-  }
-}
-
-@custom-variant data-unchecked {
-  &:where([data-state="unchecked"]),
-  &:where([data-unchecked]:not([data-unchecked="false"])) {
-    @slot;
-  }
-}
-
-@custom-variant data-selected {
-  &:where([data-selected="true"]) {
-    @slot;
-  }
-}
-
-@custom-variant data-disabled {
-  &:where([data-disabled="true"]),
-  &:where([data-disabled]:not([data-disabled="false"])) {
-    @slot;
-  }
-}
-
-@custom-variant data-active {
-  &:where([data-state="active"]),
-  &:where([data-active]:not([data-active="false"])) {
-    @slot;
-  }
-}
-
-@custom-variant data-horizontal {
-  &:where([data-orientation="horizontal"]) {
-    @slot;
-  }
-}
-
-@custom-variant data-vertical {
-  &:where([data-orientation="vertical"]) {
-    @slot;
-  }
-}
-
-@utility no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-@custom-variant dark (&:is(.dark *));
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-body);
-  --font-display: var(--font-fraunces);
-  --font-mono: var(--font-courier);
-  --color-paper: var(--paper);
-  --color-paper-warm: var(--paper-warm);
-  --color-ink: var(--ink);
-  --color-ink-70: var(--ink-70);
-  --color-sun: var(--sun);
-  --color-pine: var(--pine);
-  --color-clay: var(--clay);
-  --color-sky: var(--sky-tint);
-  --color-sage: var(--sage-tint);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-4xl: 0px;
-}
-
-:root {
-  --radius: 0px;
-
-  --paper: #f4ecdc;
-  --paper-warm: #fbf4e6;
-  --ink: #17324d;
-  --ink-70: #3a5068;
-  --sun: #e9813a;
-  --pine: #2f5d46;
-  --clay: #b6422e;
-  --sky-tint: #bfd4dd;
-  --sage-tint: #a8bfa6;
-
-  /* Tiga tingkat jarak yang mengatur ritme halaman. */
-  --space-section: clamp(5.5rem, 11vw, 12.5rem);
-  --space-block: clamp(3rem, 6vw, 6.5rem);
-  --space-item: clamp(2rem, 4vw, 3rem);
-  --space-copy: clamp(1.25rem, 2vw, 1.75rem);
-
-  --ease-paper: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  --background: var(--paper);
-  --foreground: var(--ink);
-  --card: var(--paper-warm);
-  --card-foreground: var(--ink);
-  --popover: var(--paper-warm);
-  --popover-foreground: var(--ink);
-  --primary: var(--ink);
-  --primary-foreground: var(--paper);
-  --secondary: #e7dcc6;
-  --secondary-foreground: var(--ink);
-  --muted: #e9dfc9;
-  --muted-foreground: var(--ink-70);
-  --accent: #efe3ca;
-  --accent-foreground: var(--ink);
-  --destructive: var(--clay);
-  --border: #17324d38;
-  --input: #17324d40;
-  --ring: var(--clay);
-  --chart-1: var(--sun);
-  --chart-2: var(--pine);
-  --chart-3: var(--clay);
-  --chart-4: var(--ink-70);
-  --chart-5: var(--sky-tint);
-  --sidebar: var(--paper-warm);
-  --sidebar-foreground: var(--ink);
-  --sidebar-primary: var(--ink);
-  --sidebar-primary-foreground: var(--paper);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--clay);
+  --color-graphite: #2b2724;
+  --color-pencil: #5d5650;
+  --color-crayon-blue: #2f6fcf;
+  --font-crayon: var(--font-gochi), "Comic Sans MS", cursive;
+  --font-pencil: var(--font-schoolbell), "Comic Sans MS", cursive;
 }
 
 @layer base {
-  * {
-    @apply border-border;
-  }
-
+  /* clip, bukan hidden: overflow hidden menjadikan html wadah gulir baru dan merusak perhitungan posisi kamera. */
   html {
-    overflow-x: hidden;
-    scroll-padding-top: 96px;
-  }
-
-  /*
-    Smooth scroll hanya untuk pengunjung yang tidak meminta gerak minimal.
-    Tanpa media query ini, tautan navigasi tetap meluncur di semua perangkat.
-  */
-  @media (prefers-reduced-motion: no-preference) {
-    html {
-      scroll-behavior: smooth;
-    }
+    overflow-x: clip;
+    scroll-padding-top: 0;
+    background: #fff;
   }
 
   body {
-    @apply bg-background text-foreground;
-    overflow-x: hidden;
-    font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-    font-synthesis-weight: none;
-    font-size: 17px;
-    line-height: 1.78;
+    overflow-x: clip;
+    font-family: var(--font-schoolbell), "Comic Sans MS", cursive;
+    font-synthesis: none;
     text-rendering: optimizeLegibility;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: var(--font-fraunces), Georgia, serif;
-    font-variation-settings:
-      "SOFT" 50,
-      "WONK" 1,
-      "opsz" 120;
-    letter-spacing: -0.018em;
   }
 
   p {
     text-wrap: pretty;
   }
 
+  a[href],
+  button:not(:disabled),
+  summary,
+  select,
+  label[for],
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Halaman depan: kertas gambar putih, tulisan pensil, judul krayon. */
+  .theme-sketch {
+    color: var(--color-graphite);
+    background: #fff;
+    font-family: var(--font-schoolbell), "Comic Sans MS", cursive;
+    font-size: 20px;
+    line-height: 1.45;
+  }
+
   ::selection {
-    background: var(--sun);
-    color: var(--ink);
+    background: #ffe27a;
+    color: #2b2724;
   }
 
   :focus-visible {
-    outline: 3px solid var(--clay);
+    outline: 3px solid var(--color-crayon-blue);
     outline-offset: 3px;
   }
 
-  .on-ink :focus-visible {
-    outline-color: var(--sun);
-  }
-
-  .on-sage :focus-visible {
-    outline-color: var(--ink);
+  /* Fokus kolom tulis digambar di kanvas. Garis transparan tetap ada untuk mode kontras tinggi. */
+  [data-ink="lines"] :is(input, textarea):focus-visible {
+    outline-color: transparent;
   }
 
   ::-webkit-scrollbar {
@@ -280,411 +73,69 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: var(--paper);
+    background: #fff;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--ink);
-    border: 3px solid var(--paper);
+    background: #cfc8c0;
+    border: 2px solid #fff;
+    border-radius: 9999px;
   }
 }
 
 @layer utilities {
-  /* Rupa huruf: setiap peran punya ukuran dan line-height sendiri. */
-  .font-display {
-    font-family: var(--font-fraunces), Georgia, serif;
-    font-variation-settings:
-      "SOFT" 50,
-      "WONK" 1,
-      "opsz" 120;
+  /* Sudut yang tidak sama membuat tepinya terlihat digambar dengan pensil. */
+  .sketch-pill {
+    border: 2px solid var(--color-graphite);
+    border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
   }
 
-  .font-label {
-    font-family: var(--font-courier), ui-monospace, monospace;
-    font-size: 11px;
-    line-height: 1.5;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .type-display {
-    font-family: var(--font-fraunces), Georgia, serif;
-    font-variation-settings:
-      "SOFT" 50,
-      "WONK" 1,
-      "opsz" 144;
-    font-size: clamp(2.9rem, 7.4vw, 6.2rem);
-    line-height: 0.95;
-    letter-spacing: -0.025em;
-    font-weight: 600;
-  }
-
-  .type-section {
-    font-family: var(--font-fraunces), Georgia, serif;
-    font-size: clamp(2.4rem, 5vw, 4rem);
-    line-height: 1.04;
-    letter-spacing: -0.02em;
-    font-weight: 600;
-    max-width: 16ch;
-  }
-
-  .type-plate {
-    font-family: var(--font-fraunces), Georgia, serif;
-    font-size: clamp(1.55rem, 2.8vw, 2.25rem);
-    line-height: 1.18;
-    letter-spacing: -0.015em;
-    font-weight: 600;
-  }
-
-  .type-lede {
-    font-size: clamp(1.125rem, 1.7vw, 1.375rem);
-    line-height: 1.72;
-    max-width: 60ch;
-  }
-
-  .type-body {
-    font-size: 17.5px;
-    line-height: 1.8;
-    max-width: 65ch;
-  }
-
-  /*
-    Surat Tentang: satu-satunya blok panjang yang ditulis sebagai suara pemilik,
-    bukan konten pindai. Fraunces dengan opsz kecil menjaga huruf tetap tenang
-    di ukuran baca, dan measure 64ch menahan baris agar tidak melelahkan.
-  */
-  .type-letter {
-    font-family: var(--font-fraunces), Georgia, serif;
-    font-variation-settings:
-      "SOFT" 50,
-      "WONK" 0,
-      "opsz" 24;
-    font-size: clamp(1.0625rem, 1.35vw, 1.25rem);
-    line-height: 1.82;
-    letter-spacing: 0.003em;
-    color: var(--ink);
-    max-width: 64ch;
-  }
-
-  /*
-    Drop cap memakai ::first-letter supaya teks tetap utuh untuk pembaca layar,
-    pencarian, dan salin-tempel. Float dipakai karena hasilnya konsisten di
-    semua peramban; initial-letter belum seragam.
-  */
-  .type-letter-lead::first-letter {
-    font-family: var(--font-fraunces), Georgia, serif;
-    font-variation-settings:
-      "SOFT" 50,
-      "WONK" 0,
-      "opsz" 60;
-    float: left;
-    font-size: 4.1em;
-    line-height: 0.78;
-    font-weight: 600;
-    margin-top: 0.06em;
-    padding-right: 0.08em;
-    color: var(--pine);
-  }
-
-  @media (max-width: 640px) {
-    .type-letter-lead::first-letter {
-      font-size: 3.8em;
-      line-height: 0.8;
-    }
-  }
-
-  .type-detail {
-    font-size: 16.5px;
-    line-height: 1.75;
-    max-width: 64ch;
-  }
-
-  .type-note {
-    font-size: 14.5px;
-    line-height: 1.7;
-  }
-
-  .type-caption {
-    font-size: 13px;
-    line-height: 1.55;
-    font-weight: 500;
-  }
-
-  .tnum {
-    font-variant-numeric: tabular-nums;
-  }
-
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  /*
-    Kertas berlapis: warna dasar dari kelas bg-*, lalu serat, grain, dan
-    cahaya tepi sebagai background-image. Tidak ada bidang hex datar.
-  */
-  .paper-grain {
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.17'/%3E%3C/svg%3E"),
-      repeating-linear-gradient(
-        0deg,
-        rgba(23, 50, 77, 0.018) 0px,
-        rgba(23, 50, 77, 0.018) 1px,
-        transparent 1px,
-        transparent 5px
-      ),
-      repeating-linear-gradient(
-        90deg,
-        rgba(251, 244, 230, 0.13) 0px,
-        rgba(251, 244, 230, 0.13) 1px,
-        transparent 1px,
-        transparent 9px
-      ),
-      radial-gradient(
-        ellipse at 18% 0%,
-        rgba(251, 244, 230, 0.85),
-        transparent 58%
-      ),
-      radial-gradient(
-        ellipse at 88% 100%,
-        rgba(233, 219, 191, 0.35),
-        transparent 55%
-      );
-    background-blend-mode: multiply, normal, normal, normal, normal;
-  }
-
-  /*
-    Versi hero: butir kertas dipanggang jadi satu tekstur WebP supaya bagian
-    pertama tidak perlu menyusun lima lapisan gambar dengan blend-mode
-    multiply tiap kali halaman dilukis. Dua cahaya tepi tetap CSS karena
-    ukurannya mengikuti viewport.
-  */
-  .paper-grain-hero {
-    background-image:
-      url("/paper-grain.webp"),
-      radial-gradient(
-        ellipse at 18% 0%,
-        rgba(251, 244, 230, 0.85),
-        transparent 58%
-      ),
-      radial-gradient(
-        ellipse at 88% 100%,
-        rgba(233, 219, 191, 0.35),
-        transparent 55%
-      );
-    background-repeat: repeat, no-repeat, no-repeat;
-    background-size: 180px 180px, 100% 100%, 100% 100%;
-  }
-
-  .paper-grain-ink {
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E"),
-      repeating-linear-gradient(
-        90deg,
-        rgba(244, 236, 220, 0.028) 0px,
-        rgba(244, 236, 220, 0.028) 1px,
-        transparent 1px,
-        transparent 8px
-      ),
-      radial-gradient(
-        ellipse at 50% 0%,
-        rgba(244, 236, 220, 0.08),
-        transparent 60%
-      );
-    background-blend-mode: soft-light, normal, normal;
-  }
-
-  .paper-grain-sage {
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E"),
-      repeating-linear-gradient(
-        0deg,
-        rgba(23, 50, 77, 0.022) 0px,
-        rgba(23, 50, 77, 0.022) 1px,
-        transparent 1px,
-        transparent 6px
-      ),
-      radial-gradient(
-        ellipse at 80% 10%,
-        rgba(251, 244, 230, 0.5),
-        transparent 60%
-      );
-    background-blend-mode: multiply, normal, normal;
-  }
-
-  .halftone {
-    background-image: radial-gradient(currentColor 1.15px, transparent 1.3px);
-    background-size: 8px 8px;
-  }
-
-  .halftone-lg {
-    background-image: radial-gradient(currentColor 1.7px, transparent 2px);
-    background-size: 13px 13px;
-  }
-
-  .shadow-print {
-    box-shadow: 5px 5px 0 var(--ink);
-  }
-
-  .shadow-print-sm {
-    box-shadow: 3px 3px 0 var(--ink);
-  }
-
-  .shadow-print-lg {
-    box-shadow: 7px 7px 0 var(--ink);
-  }
-
-  .shadow-print-paper {
-    box-shadow: 5px 5px 0 var(--paper);
-  }
-
-  .ink-underline {
-    text-decoration-line: underline;
-    text-decoration-color: var(--clay);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 5px;
-  }
-
-  .ink-underline:hover {
-    text-decoration-thickness: 3px;
-  }
-
-  .rule-double {
-    border-top: 3px double var(--ink);
-  }
-
-  .press {
-    transition:
-      transform 90ms var(--ease-paper),
-      box-shadow 90ms var(--ease-paper),
-      background-color 150ms var(--ease-paper),
-      color 150ms var(--ease-paper),
-      border-color 150ms var(--ease-paper);
-  }
-
-  .press:active {
-    transform: translate(2px, 2px);
-    box-shadow: 1px 1px 0 var(--ink);
-  }
-
-  /*
-    Tulisan tangan hanya dipakai untuk isi tempelan buku tamu. Hurufnya
-    dimiringkan dan disambung seperti pena, tetapi ukurannya dinaikkan supaya
-    tetap terbaca di kertas terang pada layar 360 px.
-  */
-  .font-hand {
-    font-family: var(--font-hand), "Segoe Print", "Bradley Hand", cursive;
-    font-size: clamp(18px, 5vw, 21px);
-    line-height: 1.55;
-    letter-spacing: 0.005em;
-    font-weight: 500;
-  }
-
-  /*
-    Goresan navbar digambar dengan dashoffset, bukan diskalakan. Setiap path
-    memakai pathLength="1" supaya satu nilai berlaku untuk semua panjang.
-  */
-  .sketch-stroke path {
+  .hint-draw path {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    transition: stroke-dashoffset 340ms var(--ease-paper);
+    animation: hint-draw 1.2s 0.4s ease-out forwards;
   }
 
-  .sketch-stroke path + path {
-    transition-delay: 70ms;
-  }
-
-  .group:hover .sketch-stroke path,
-  .group:focus-visible .sketch-stroke path,
-  .sketch-stroke[data-active="true"] path {
-    stroke-dashoffset: 0;
-  }
-
-  /*
-    Emulasi film, bukan profil Fujifilm asli: sedikit pudar, kontras turun,
-    dan cast hangat. Grain ditempel sebagai lapisan statis supaya tidak perlu
-    filter SVG yang dihitung ulang tiap frame.
-  */
-  .photo-retro {
-    filter: sepia(0.16) saturate(0.86) contrast(0.95) brightness(1.02)
-      hue-rotate(-6deg);
-  }
-
-  .photo-grain::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.5'/%3E%3C/svg%3E");
-    mix-blend-mode: multiply;
-    opacity: 0.22;
-  }
-
-  /*
-    Arsiran pensil untuk porsi WakaTime dan progress Last.fm. Dua lapis garis
-    dengan jarak berbeda membuat bidang terasa digores tangan, bukan bilah UI.
-  */
-  .pencil-hatch {
-    background-image:
-      repeating-linear-gradient(
-        112deg,
-        currentColor 0px,
-        currentColor 1.1px,
-        transparent 1.1px,
-        transparent 4.2px
-      ),
-      repeating-linear-gradient(
-        112deg,
-        currentColor 0px,
-        currentColor 0.6px,
-        transparent 0.6px,
-        transparent 7.5px
-      );
-    background-blend-mode: multiply;
-  }
-
-  .pencil-hatch-animated {
-    animation: pencil-drift 3.2s linear infinite;
-  }
-
-  @keyframes pencil-drift {
-    from {
-      background-position: 0 0, 0 0;
-    }
+  @keyframes hint-draw {
     to {
-      background-position: 14px 0, 21px 0;
+      stroke-dashoffset: 0;
     }
   }
 
-  /*
-    Last.fm tidak mengirim durasi. Bilah ini menandai posisi yang tidak
-    diketahui, bukan persentase palsu, jadi tidak ada angka yang ditampilkan.
-  */
-  .progress-indeterminate {
-    animation: progress-sweep 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  .hint-nudge {
+    animation: hint-nudge 1.4s 1.6s ease-in-out 3;
   }
 
-  @keyframes progress-sweep {
-    from {
-      transform: translateX(-110%);
+  @keyframes hint-nudge {
+    0%,
+    100% {
+      transform: translateY(0);
     }
+    50% {
+      transform: translateY(6px);
+    }
+  }
+
+  .pinwheel-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pinwheel 2.4s linear infinite;
+  }
+
+  @keyframes pinwheel {
     to {
-      transform: translateX(320%);
+      transform: rotate(360deg);
     }
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pencil-hatch-animated {
-    animation: none !important;
-  }
-
-  .progress-indeterminate {
-    width: 100% !important;
-    transform: none !important;
-    animation: none !important;
-  }
-
   *,
   *::before,
   *::after {
@@ -692,5 +143,106 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/*
+  Dunia gambar di halaman depan. Kanvas dan semua papan isi berada di
+  lapisan tetap; halaman hanya digulir di ruang kosong .stage-spacer.
+  overflow: clip (bukan hidden) supaya lapisan ini tidak menjadi wadah
+  gulir: fokus keyboard tidak boleh menggeser isinya diam-diam.
+*/
+.world-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.world-board {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  transform-origin: 0 0;
+  pointer-events: auto;
+}
+
+html.tree-moving .world-board {
+  will-change: transform;
+}
+
+.snap-mark {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+}
+
+html.tree-snap {
+  scroll-snap-type: y proximity;
+}
+
+/*
+  Huruf krayon: tiap huruf punya tiga posisi (--k0..2). Engine mengganti
+  data-boil di papan seirama goyangan garis kanvas, dan butiran di mask
+  sama halusnya dengan butiran krayon pada gambar.
+*/
+.kid-ink {
+  mask-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4BAMAAADLSivhAAAAHlBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC3KG9qAAAACHRSTlP/bjwAAAAAADmdpCkAAANlSURBVHjatVnbldwwCOXRAEoaYLQNcOL+e9oKcvJhW5ZthPDMRj+z47UAweUCGoDFoC2EaKEAABQAMP+F9hgRAEAAQPdt3WrfWYeitrVA/AZvnwXyy+D/LNKrVYeZu07tHipAvQlR5e7/tL2jq0za3KcAUCW0xfFR/2dZw8APfUE20dUDZb6C9/T2jpzOQHoTNlW3RMYjEDXx5LwpD9GFsRd4Yi9D5oDomPowqNw20Wq2DQX+eonn0TO675E52T/FBjowoLuTDYDPz9mXpR9m9c8TxeLL/erQU8CwhxPL1FUAY+8r0OsOYTnzJvc+rweQS6dJx/6uHrViEB+KPUy5sJQDE+JlhJ5FSZh2miEpDg2TZ9K/2h6aEteeZ+gaJCEL4gO2pDgIMfPKse+v40VpqN7EvHoV34lyvr+/fJSZ9qRYyccpb77YOqxMEhDpCoQ/2sXDkV8yXVLVk2eVbWArjU5BJ5AY0SB3eOQSTGASXcUYRIjN7u2mzQMkUSXGB+G1W/aInz52y7L6aZvKQIQ9fijbGvSY0wnw+SHyy5hnIrtKqHFxvmimlpfBgewIFiaOh/BWQ7FvE7kEHvszYbr9oDRdSWIMomk0ai9Kd+Dwk2Z//a5BxMyNO30y37lA20B/JmHl0X5KFPkBd+tVvw7tlRvA7JYIOodfrnRtZuGzaXppWGBriuiyu7r6SPo48ifTonbby/3gDO8Va4m6NlC3gcBNHyl47OuuOorTGSo6wTn3/bQ8oSJubsJD9apcLz7dJgNPvJb4fKkhVJJ8qtiJ7/20OIjhPJYwvis4eyPFzDVFQDzAwIBFMGzKbVeL7Sg8RYHNqVPK5RjPS9/0kgJb27skSm6bKWwet85TVJL2RZOBAKAYAP6GuKmYjBfVf8aT5kdjp/KYQzkok3VaQUvTQq4ReyHBN+9YesSXyznkQqu5Vde8cnFBovneB4fNsobgNrAzCLYRCWc+oTe5tD7NuqAOtz6v21g0F1NuDqDZLWyi94+i8kpfzu+BuMBo60aOp7XDSB9kO2Y7FXh4u4h+YbZU80oHneDML5T9nWL80w9dBwU98Rnf2styYTzrvYtvwXFwEL/8aVwz3XlrR4NtFy6zDjxM+if9ZYoeJQBFHdxuk/ZPVv/iXTD+xMW3vNcAYGpw/gcaujE9orCqhgAAAABJRU5ErkJggg==");
+  mask-size: 120px 120px;
+  padding: 0.12em 0.06em;
+  margin: -0.12em -0.06em;
+}
+
+/* Mask dimatikan selama kamera bergerak: menghitungnya di setiap frame membuat gulir tersendat. */
+html.tree-moving .kid-ink {
+  mask-image: none;
+}
+
+.kid-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.kid i {
+  display: inline-block;
+  font-style: normal;
+  transform: var(--k0);
+}
+
+[data-boil="1"] .kid i {
+  transform: var(--k1);
+}
+
+[data-boil="2"] .kid i {
+  transform: var(--k2);
+}
+
+/* Isi awan yang panjang bisa digulir; batang gulirnya dibuat setipis goresan pensil. */
+.ink-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-pencil) transparent;
+}
+
+.cert-overlay {
+  animation: cert-overlay-in 300ms ease-out;
+}
+
+@keyframes cert-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cert-overlay {
+    animation: none;
+  }
+
+  html.tree-snap {
+    scroll-snap-type: none;
   }
 }

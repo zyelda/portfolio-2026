@@ -1,394 +1,158 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   GALLERY_SLOTS,
   clampDescription,
   emptyGalleryItem,
-  emptyGalleryRecord,
   isMediaType,
   type GalleryItem,
-  type GalleryRecord,
 } from "@/lib/gallery";
+import { getDb } from "@/lib/server/db";
 
 /*
-  Skema target ada di supabase/migrations/0001_gallery_and_moderation.sql.
-  Kalau migrasi itu belum dijalankan, panel admin tetap harus bisa dipakai,
-  jadi data disimpan sebagai manifest JSON di bucket privat `site-data`.
-  Keduanya melewati bentuk yang sama, sehingga frontend tidak tahu (dan tidak
-  perlu tahu) mana yang sedang aktif.
+  Semua akses data situs lewat sini: galeri lima slot dan buku tamu di Neon.
+  Route handler tidak menulis SQL sendiri, supaya batas antara catatan publik
+  dan catatan tersembunyi hanya didefinisikan sekali.
 */
 
-const MANIFEST_BUCKET = "site-data";
-const GALLERY_MANIFEST = "gallery.json";
-const MODERATION_MANIFEST = "moderation.json";
+type Note = { id: string; message: string; created_at: string };
+type AdminNote = Note & { is_hidden: boolean };
 
-type GalleryManifest = { slots?: GalleryRecord[]; migratedToDb?: boolean };
-type ModerationManifest = { hidden?: string[] };
+type Row = Record<string, unknown>;
 
-let galleryDriver: Promise<"db" | "storage"> | null = null;
-
-/*
-  Supabase Storage menyajikan objek lewat lapisan cache HTTP. Tepat setelah
-  manifest ditulis, pembacaan biasa masih bisa mengembalikan versi lama
-  selama beberapa ratus milidetik. Karena setiap route Next.js memegang
-  instance modulnya sendiri, cache di memori tidak menolong. Pembacaan di
-  bawah memakai URL dengan penanda waktu supaya selalu mengenai versi asli.
-*/
-async function fetchManifestText(path: string) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-
-  if (!url || !key) return null;
-
-  try {
-    const response = await fetch(
-      `${url}/storage/v1/object/authenticated/${MANIFEST_BUCKET}/${path}?v=${Date.now()}`,
-      {
-        headers: { Authorization: `Bearer ${key}`, apikey: key },
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) return null;
-    return await response.text();
-  } catch {
-    return null;
-  }
+function toIso(value: unknown) {
+  if (value instanceof Date) return value.toISOString();
+  return value ? String(value) : null;
 }
 
-function driver(client: SupabaseClient) {
-  if (!galleryDriver) {
-    galleryDriver = Promise.resolve(
-      client.from("gallery_slots").select("slot").limit(1)
-    ).then(({ error }) => (error ? "storage" : "db"));
-  }
-  return galleryDriver;
-}
-
-function isMissingColumn(error: { code?: string } | null) {
-  return Boolean(error && (error.code === "42703" || error.code === "PGRST204"));
-}
-
-async function readJson<T>(
-  client: SupabaseClient,
-  path: string,
-  fallback: T
-): Promise<T> {
-  const text = await fetchManifestText(path);
-
-  if (text) {
-    try {
-      return JSON.parse(text) as T;
-    } catch {
-      return fallback;
-    }
-  }
-
-  const { data, error } = await client.storage
-    .from(MANIFEST_BUCKET)
-    .download(path);
-
-  if (error || !data) return fallback;
-
-  try {
-    return JSON.parse(await data.text()) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-async function writeJson(
-  client: SupabaseClient,
-  path: string,
-  value: unknown
-): Promise<boolean> {
-  const body = new Blob([JSON.stringify(value, null, 2)], {
-    type: "application/json",
-  });
-
-  const { error } = await client.storage
-    .from(MANIFEST_BUCKET)
-    .upload(path, body, {
-      upsert: true,
-      contentType: "application/json",
-      cacheControl: "0",
-    });
-
-  return !error;
-}
-
-function publicUrl(client: SupabaseClient, path: string | null) {
-  if (!path) return null;
-  return client.storage.from("gallery").getPublicUrl(path).data.publicUrl;
-}
-
-/* ---------------------------------------------------------------- galeri */
-
-export async function readGallery(client: SupabaseClient): Promise<GalleryRecord[]> {
-  const mode = await driver(client);
-  const records = new Map<number, GalleryRecord>(
-    GALLERY_SLOTS.map((slot) => [slot, emptyGalleryRecord(slot)])
-  );
-
-  if (mode === "db") {
-    const { data } = await client
-      .from("gallery_slots")
-      .select("slot, media_type, storage_path, poster_path, description, updated_at");
-
-    let rows = data ?? [];
-
-    /*
-      Tabel baru dibuat oleh migrasi dalam keadaan kosong, sementara unggahan
-      yang sudah ada masih tersimpan di manifest Storage. Tanpa langkah ini,
-      menjalankan SQL justru mengosongkan galeri yang sebelumnya tampil.
-      Salin sekali, lalu tandai manifest supaya slot yang sengaja dikosongkan
-      nanti tidak dihidupkan lagi.
-    */
-    if (!rows.length) {
-      const manifest = await readJson<GalleryManifest>(
-        client,
-        GALLERY_MANIFEST,
-        { slots: [] }
-      );
-      const pending = (manifest.slots ?? []).filter(
-        (row) => isMediaType(row.mediaType) && row.mediaPath
-      );
-
-      if (!manifest.migratedToDb && pending.length) {
-        const { error } = await client.from("gallery_slots").upsert(
-          pending.map((row) => ({
-            slot: row.slot,
-            media_type: row.mediaType,
-            storage_path: row.mediaPath,
-            poster_path: row.posterPath,
-            description: clampDescription(row.description),
-            updated_at: row.updatedAt ?? new Date().toISOString(),
-          }))
-        );
-
-        if (!error) {
-          await writeJson(client, GALLERY_MANIFEST, {
-            slots: manifest.slots ?? [],
-            migratedToDb: true,
-          });
-
-          const { data: copied } = await client
-            .from("gallery_slots")
-            .select("slot, media_type, storage_path, poster_path, description, updated_at");
-          rows = copied ?? [];
-        }
-      }
-    }
-
-    for (const row of rows) {
-      const slot = Number(row.slot);
-      const record = records.get(slot);
-      if (!record) continue;
-
-      record.mediaType = isMediaType(row.media_type) ? row.media_type : null;
-      record.mediaPath = row.storage_path ?? null;
-      record.posterPath = row.poster_path ?? null;
-      record.description = clampDescription(String(row.description ?? ""));
-      record.updatedAt = row.updated_at ?? null;
-    }
-
-    return [...records.values()];
-  }
-
-  const manifest = await readJson<GalleryManifest>(client, GALLERY_MANIFEST, {
-    slots: [],
-  });
-
-  for (const row of manifest.slots ?? []) {
-    const slot = Number(row.slot);
-    const record = records.get(slot);
-    if (!record) continue;
-
-    record.mediaType = isMediaType(row.mediaType) ? row.mediaType : null;
-    record.mediaPath = row.mediaPath ?? null;
-    record.posterPath = row.posterPath ?? null;
-    record.description = clampDescription(String(row.description ?? ""));
-    record.updatedAt = row.updatedAt ?? null;
-  }
-
-  return [...records.values()];
-}
-
-export async function readGalleryItems(
-  client: SupabaseClient
-): Promise<GalleryItem[]> {
-  const records = await readGallery(client);
-
-  return records.map((record) => ({
-    ...emptyGalleryItem(record.slot),
-    mediaType: record.mediaType,
-    mediaUrl: publicUrl(client, record.mediaPath),
-    posterUrl: publicUrl(client, record.posterPath),
-    description: record.description,
-    updatedAt: record.updatedAt,
-  }));
-}
-
-export async function writeGalleryRecord(
-  client: SupabaseClient,
-  record: GalleryRecord
-): Promise<boolean> {
-  const mode = await driver(client);
-  const stamped: GalleryRecord = {
-    ...record,
-    description: clampDescription(record.description),
-    updatedAt: new Date().toISOString(),
+function toNote(row: Row): Note {
+  return {
+    id: String(row.id),
+    message: String(row.message ?? ""),
+    created_at: toIso(row.created_at) ?? new Date(0).toISOString(),
   };
+}
 
-  if (mode === "db") {
-    const { error } = await client.from("gallery_slots").upsert({
-      slot: stamped.slot,
-      media_type: stamped.mediaType,
-      storage_path: stamped.mediaPath,
-      poster_path: stamped.posterPath,
-      description: stamped.description,
-      updated_at: stamped.updatedAt,
-    });
+export async function readGallery(): Promise<GalleryItem[]> {
+  const sql = await getDb();
+  const slots = new Map<number, GalleryItem>(
+    GALLERY_SLOTS.map((slot) => [slot, emptyGalleryItem(slot)])
+  );
 
-    if (error) return false;
-  } else {
-    const manifest = await readJson<GalleryManifest>(client, GALLERY_MANIFEST, {
-      slots: [],
-    });
-    const slots = (manifest.slots ?? []).filter(
-      (row) => Number(row.slot) !== stamped.slot
-    );
-    slots.push(stamped);
+  if (!sql) return [...slots.values()];
 
-    if (!(await writeJson(client, GALLERY_MANIFEST, { slots }))) return false;
+  const rows = (await sql.query(
+    "select slot, media_type, media_url, poster_url, description, updated_at from gallery_slots"
+  )) as Row[];
+
+  for (const row of rows) {
+    const item = slots.get(Number(row.slot));
+    if (!item) continue;
+    item.mediaType = isMediaType(row.media_type) ? row.media_type : null;
+    item.mediaUrl = row.media_url ? String(row.media_url) : null;
+    item.posterUrl = row.poster_url ? String(row.poster_url) : null;
+    item.description = clampDescription(String(row.description ?? ""));
+    item.updatedAt = toIso(row.updated_at);
   }
 
+  return [...slots.values()];
+}
+
+export async function writeGalleryItem(item: GalleryItem): Promise<GalleryItem | null> {
+  const sql = await getDb();
+  if (!sql || !item.mediaType || !item.mediaUrl) return null;
+
+  const rows = (await sql.query(
+    `insert into gallery_slots (slot, media_type, media_url, poster_url, description, updated_at)
+     values ($1, $2, $3, $4, $5, now())
+     on conflict (slot) do update set
+       media_type = excluded.media_type,
+       media_url = excluded.media_url,
+       poster_url = excluded.poster_url,
+       description = excluded.description,
+       updated_at = now()
+     returning slot, media_type, media_url, poster_url, description, updated_at`,
+    [item.slot, item.mediaType, item.mediaUrl, item.posterUrl, clampDescription(item.description)]
+  )) as Row[];
+
+  const row = rows[0];
+  if (!row) return null;
+
+  return {
+    slot: Number(row.slot),
+    mediaType: isMediaType(row.media_type) ? row.media_type : null,
+    mediaUrl: String(row.media_url),
+    posterUrl: row.poster_url ? String(row.poster_url) : null,
+    description: String(row.description ?? ""),
+    updatedAt: toIso(row.updated_at),
+  };
+}
+
+export async function clearGallerySlot(slot: number): Promise<boolean> {
+  const sql = await getDb();
+  if (!sql) return false;
+  await sql.query("delete from gallery_slots where slot = $1", [slot]);
   return true;
 }
 
-export async function clearGalleryRecord(
-  client: SupabaseClient,
-  slot: number
-): Promise<boolean> {
-  const mode = await driver(client);
+export async function readPublicNotes(limit: number): Promise<Note[]> {
+  const sql = await getDb();
+  if (!sql) throw new Error("DATABASE_URL belum diisi.");
 
-  if (mode === "db") {
-    const { error } = await client
-      .from("gallery_slots")
-      .delete()
-      .eq("slot", slot);
-    if (error) return false;
-  } else {
-    const manifest = await readJson<GalleryManifest>(client, GALLERY_MANIFEST, {
-      slots: [],
-    });
-    const slots = (manifest.slots ?? []).filter((row) => Number(row.slot) !== slot);
+  const rows = (await sql.query(
+    `select id, message, created_at from anonymous_messages
+     where is_hidden = false
+     order by created_at desc limit $1`,
+    [limit]
+  )) as Row[];
 
-    if (!(await writeJson(client, GALLERY_MANIFEST, { slots }))) return false;
-  }
-
-  return true;
+  return rows.map(toNote);
 }
 
-/* ------------------------------------------------------------- moderasi */
+export async function insertNote(message: string): Promise<Note> {
+  const sql = await getDb();
+  if (!sql) throw new Error("DATABASE_URL belum diisi.");
 
-export async function readHiddenIds(client: SupabaseClient): Promise<Set<string>> {
-  const { data, error } = await client
-    .from("anonymous_messages")
-    .select("id")
-    .eq("is_hidden", true);
+  const rows = (await sql.query(
+    "insert into anonymous_messages (message) values ($1) returning id, message, created_at",
+    [message]
+  )) as Row[];
 
-  if (!error && data) {
-    return new Set(data.map((row) => String(row.id)));
-  }
-
-  const manifest = await readJson<ModerationManifest>(
-    client,
-    MODERATION_MANIFEST,
-    { hidden: [] }
-  );
-
-  return new Set((manifest.hidden ?? []).map(String));
+  return toNote(rows[0]);
 }
 
-async function noteExists(client: SupabaseClient, id: string) {
-  const { data, error } = await client
-    .from("anonymous_messages")
-    .select("id")
-    .eq("id", id)
-    .maybeSingle();
+export async function readAdminNotes(limit: number): Promise<AdminNote[]> {
+  const sql = await getDb();
+  if (!sql) throw new Error("DATABASE_URL belum diisi.");
 
-  return !error && Boolean(data?.id);
+  const rows = (await sql.query(
+    `select id, message, created_at, is_hidden from anonymous_messages
+     order by created_at desc limit $1`,
+    [limit]
+  )) as Row[];
+
+  return rows.map((row) => ({ ...toNote(row), is_hidden: Boolean(row.is_hidden) }));
 }
 
-async function writeHiddenManifest(
-  client: SupabaseClient,
-  id: string,
-  hidden: boolean
-) {
-  const manifest = await readJson<ModerationManifest>(
-    client,
-    MODERATION_MANIFEST,
-    { hidden: [] }
-  );
+/* Berhasil hanya bila baris yang dimaksud benar-benar berubah. */
+export async function setNoteHidden(id: string, hidden: boolean): Promise<boolean> {
+  const sql = await getDb();
+  if (!sql) return false;
 
-  const next = new Set((manifest.hidden ?? []).map(String));
-  if (hidden) next.add(id);
-  else next.delete(id);
+  const rows = (await sql.query(
+    "update anonymous_messages set is_hidden = $2 where id = $1 returning is_hidden",
+    [id, hidden]
+  )) as Row[];
 
-  return writeJson(client, MODERATION_MANIFEST, { hidden: [...next] });
+  return rows.length === 1 && Boolean(rows[0].is_hidden) === hidden;
 }
 
-export async function setNoteHidden(
-  client: SupabaseClient,
-  id: string,
-  hidden: boolean
-): Promise<boolean> {
-  const { data, error } = await client
-    .from("anonymous_messages")
-    .update({ is_hidden: hidden })
-    .eq("id", id)
-    .select("id, is_hidden")
-    .single();
+export async function deleteNote(id: string): Promise<boolean> {
+  const sql = await getDb();
+  if (!sql) return false;
 
-  if (!error && data && Boolean(data.is_hidden) === hidden) return true;
+  const rows = (await sql.query(
+    "delete from anonymous_messages where id = $1 returning id",
+    [id]
+  )) as Row[];
 
-  /*
-    Kolom is_hidden belum ada: simpan keputusan moderasi di manifest. Baris
-    harus tetap ada di tabel, kalau tidak status "berhasil" akan menipu.
-  */
-  if (isMissingColumn(error) || error?.code === "PGRST116") {
-    if (!(await noteExists(client, id))) return false;
-    return writeHiddenManifest(client, id, hidden);
-  }
-
-  return false;
-}
-
-export async function deleteNote(
-  client: SupabaseClient,
-  id: string
-): Promise<boolean> {
-  const { data, error } = await client
-    .from("anonymous_messages")
-    .delete()
-    .eq("id", id)
-    .select("id");
-
-  if (error) return false;
-  if (!data?.length) return false;
-
-  /* Id yang sudah tidak ada tidak perlu menumpuk di manifest. */
-  const manifest = await readJson<ModerationManifest>(
-    client,
-    MODERATION_MANIFEST,
-    { hidden: [] }
-  );
-
-  if ((manifest.hidden ?? []).map(String).includes(id)) {
-    await writeHiddenManifest(client, id, false);
-  }
-
-  return true;
+  return rows.length === 1;
 }

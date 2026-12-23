@@ -1,20 +1,5 @@
 import type { NextConfig } from "next";
 
-/*
-  Host gambar diturunkan dari env supaya proyek lain tidak perlu menyunting
-  berkas ini. Kalau env belum ada saat config dievaluasi, pola host Supabase
-  dilewati; lebih baik gambar eksternal gagal jelas daripada host proyek lain
-  ikut diizinkan.
-*/
-function supabaseHostname() {
-  try {
-    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").hostname;
-  } catch {
-    return "";
-  }
-}
-
-const supabaseHost = supabaseHostname();
 const isDev = process.env.NODE_ENV !== "production";
 
 const contentSecurityPolicy = [
@@ -28,8 +13,12 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  `connect-src 'self' https://*.supabase.co${
-    isDev ? " ws: wss: http:" : " wss://*.supabase.co"
+  /*
+    Unggahan galeri admin dikirim langsung dari peramban ke API Vercel Blob,
+    jadi host itu harus diizinkan di connect-src.
+  */
+  `connect-src 'self' https://vercel.com https://*.blob.vercel-storage.com${
+    isDev ? " ws: wss: http:" : ""
   }`,
   "worker-src 'self' blob:",
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
@@ -59,25 +48,7 @@ const nextConfig: NextConfig = {
   reactCompiler: false,
   poweredByHeader: false,
 
-  images: {
-    formats: ["image/avif", "image/webp"],
-    remotePatterns: [
-      ...(supabaseHost
-        ? [
-            {
-              protocol: "https" as const,
-              hostname: supabaseHost,
-              pathname: "/storage/v1/object/public/**",
-            },
-          ]
-        : []),
-      {
-        protocol: "https",
-        hostname: "i.scdn.co",
-        pathname: "/image/**",
-      },
-    ],
-  },
+  images: { formats: ["image/avif", "image/webp"] },
 
   async headers() {
     return [

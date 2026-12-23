@@ -1,7 +1,7 @@
 # Portfolio 2026
 
 Portofolio pribadi Aditias Zulmatoriq. Dibangun dengan Next.js 16, React 19,
-Tailwind CSS 4, dan Supabase.
+Tailwind CSS 4, Neon (Postgres), dan Vercel Blob.
 
 ## Menjalankan
 
@@ -10,39 +10,37 @@ npm install
 npm run dev
 ```
 
-Buka `http://localhost:3000`. Build produksi memakai `npm run build` lalu
-`npm start`.
+Buka `http://localhost:3000`. Build produksi memakai `npm run build`.
 
 ## Variabel lingkungan
 
-Salin `.env.example` menjadi `.env.local`, lalu isi nilainya.
+Salin `.env.example` menjadi `.env.local`, lalu isi nilainya. Penjelasan tiap
+variabel ada di berkas itu.
 
 | Variabel | Dipakai untuk |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Alamat proyek Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Login admin di peramban |
-| `SUPABASE_SERVICE_ROLE_KEY` | Route server buku tamu dan admin. Jangan beri awalan `NEXT_PUBLIC_` |
-| `ADMIN_EMAILS` | Daftar email admin, dipisah koma. Kosong berarti akses admin ditutup |
-| `GROQ_API_KEY` | Asisten halaman, hanya dibaca di server |
-| `LASTFM_API_KEY`, `LASTFM_USERNAME` | Lagu yang sedang diputar |
-| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN` | Cadangan saat Last.fm kosong |
-| `WAKATIME_API_KEY` | Statistik tujuh hari terakhir |
+| `DATABASE_URL` | Neon, buku tamu dan galeri. Tabel dibuat sendiri pada query pertama |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob, berkas galeri |
+| `ADMIN_PASSWORD` | Login `/admin`, minimal 8 karakter |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Jawaban burung di puncak pohon |
+| `LISTENBRAINZ_USERNAME` | Lagu yang sedang atau terakhir diputar |
+| `WAKATIME_LANGUAGES_URL`, `WAKATIME_ACTIVITY_URL` | Tautan share JSON WakaTime |
 | `GITHUB_TOKEN` | Daftar repositori GitHub |
 
-## Supabase
+## Memeriksa layanan
 
-Jalankan `supabase/migrations/0001_gallery_and_moderation.sql` di SQL Editor.
-Berkas itu membuat tabel `gallery_slots`, kolom `is_hidden` pada
-`anonymous_messages`, bucket `gallery` dan `site-data`, serta policy RLS.
+```bash
+npm run check:services
+```
 
-Panel admin ada di `/admin`. Akun harus terdaftar di `ADMIN_EMAILS`, atau punya
-`app_metadata.role` bernilai `admin`. Token diperiksa di server sebelum kunci
-service role dipakai.
+Perintah ini membaca `.env.local`, mencoba setiap layanan sekali, lalu mencetak
+mana yang siap dan mana yang kuncinya belum diisi. Isi kunci tidak dicetak.
+
+Halaman pemilik ada di `/admin` dan hanya meminta `ADMIN_PASSWORD`.
 
 ## Struktur
 
 - `src/app`: halaman dan route API.
-- `src/components/sections`: bagian halaman.
-- `src/components/admin`: panel galeri dan moderasi.
+- `src/components/tree`: halaman depan. `engine` menggambar pohon dan semua papan di kanvas, `boards` berisi teks dan tombolnya.
+- `src/components/admin`: galeri dan catatan di halaman pemilik.
 - `src/lib/server`: validasi, origin, rate limit, pembaca JSON.
-- `DESIGN.md`: arah visual, aturan media, dan catatan keamanan.

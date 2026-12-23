@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Groq } from "groq-sdk";
-import { supabase } from "@/lib/supabase";
+import { getGithubRepos } from "@/lib/github-fetcher";
 import { guardOrigin } from "@/lib/server/origin";
 import { jsonError, readJsonObject } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/rate-limit";
@@ -9,6 +9,19 @@ import { MAX_CHAT_LENGTH, parseText } from "@/lib/server/validation";
 export const dynamic = "force-dynamic";
 
 const MAX_CONTEXT_LENGTH = 4000;
+const MAX_REPLY_LENGTH = 190;
+
+/* Awan burung hanya muat enam baris. Model kadang melewati batas, jadi kalimat yang tidak muat dibuang utuh. */
+function fitCloud(reply: string) {
+  if (reply.length <= MAX_REPLY_LENGTH) return reply;
+  const sentences = reply.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?]+(?=\S)[^.!?]*)*[.!?]*\s*/g) ?? [reply];
+  let kept = sentences[0];
+  for (const next of sentences.slice(1)) {
+    if ((kept + next).trim().length > MAX_REPLY_LENGTH) break;
+    kept += next;
+  }
+  return kept.trim();
+}
 
 export async function POST(req: Request) {
   const blocked = guardOrigin(req);
@@ -37,18 +50,18 @@ export async function POST(req: Request) {
   if (!message.ok) return jsonError(400, message.error);
 
   try {
-    const { data: projects } = await supabase
-      .from("projects")
-      .select("title, description, tech_stack, category");
-
-    const projectContext =
-      projects
-        ?.map(
-          (project) =>
-            `- ${project.title} (${project.category}): ${project.description}. Tech: ${project.tech_stack}`
-        )
-        .join("\n")
-        .slice(0, MAX_CONTEXT_LENGTH) ?? "";
+    /*
+      Konteks proyek diambil dari GitHub, sumber yang sama dengan kertas
+      proyek di pohon, jadi asisten tidak bergantung pada tabel database terpisah.
+    */
+    const repos = await getGithubRepos();
+    const projectContext = repos
+      .map(
+        (repo) =>
+          `- ${repo.name}: bahasa ${repo.language ?? "tidak tercatat"}, terakhir diperbarui ${repo.updated}, repo ${repo.url}${repo.site ? `, situs ${repo.site}` : ""}`
+      )
+      .join("\n")
+      .slice(0, MAX_CONTEXT_LENGTH);
 
     const systemPrompt = `
         PERAN:
@@ -59,23 +72,24 @@ export async function POST(req: Request) {
         - Mahasiswa S1 Teknik Informatika, Universitas Mataram, angkatan 2023. IPK 3.61/4.00.
         - Berbasis di Mataram, Lombok. Zona waktu WITA (UTC+8).
         - Fokus: pengembangan web full-stack, dari skema database sampai antarmuka.
-        - Bahasa dan alat: JavaScript, TypeScript, PHP, SQL, Python, Next.js, React, Laravel, Hapi.js, Tailwind CSS, Prisma, Supabase, PostgreSQL, AWS dasar, Git, Docker.
+        - Bahasa dan alat: JavaScript, TypeScript, PHP, SQL, Python, Next.js, React, Laravel, Hapi.js, Tailwind CSS, Prisma, Supabase, Neon, PostgreSQL, AWS dasar, Git, Docker.
         - Sedang mempelajari dasar pemrograman iOS dan Swift.
         - Penerima insentif PKM GFT 2026.
         - Magang di PT Abi Group, Januari sampai Februari 2026.
         - Kontak: zulmatoriq123@gmail.com. GitHub: github.com/zyelda. LinkedIn: linkedin.com/in/aditias-zulmatoriq-5174752a6.
-        - Portofolio berisi bagian Karya (repositori GitHub), Kredensial (sertifikat Dicoding), Buku tamu, dan Kontak.
+        - Portofolio berisi pengalaman, proyek GitHub, sertifikat Dicoding, waktu coding, galeri foto, catatan pengunjung, media sosial, dan kontak.
 
         ATURAN JAWABAN:
         - Bahasa Indonesia yang tenang dan jelas. Tanpa slang, tanpa gaya iklan.
-        - Maksimal tiga kalimat pendek. UI tempat jawaban ini muncul berukuran kecil.
+        - Maksimal dua kalimat pendek, paling banyak 180 huruf. Jawaban muncul di awan kecil.
+        - Teks biasa saja. Tanpa Markdown, daftar, atau tanda bintang.
         - Jawab hanya dari fakta di atas dan konteks proyek. Jangan mengarang pengalaman, angka, atau teknologi.
         - Kalau informasi tidak ada, katakan belum tercatat dan arahkan ke email.
         - Jangan menyebut dirimu AI tercanggih, representasi digital, atau nama khusus.
         - Jangan memakai em dash. Jangan memakai emoji.
 
-        KONTEKS PROYEK DARI DATABASE:
-        ${projectContext || "Belum ada data proyek di database."}
+        KONTEKS PROYEK DARI GITHUB (repositori terbaru):
+        ${projectContext || "GitHub sedang tidak bisa dihubungi."}
     `;
 
     const groq = new Groq({ apiKey });
@@ -84,7 +98,7 @@ export async function POST(req: Request) {
         { role: "system", content: systemPrompt },
         { role: "user", content: message.value },
       ],
-      model: "qwen/qwen3.8-27b",
+      model: process.env.GROQ_MODEL?.trim() || "qwen/qwen3.8-27b",
       temperature: 0.5,
       max_tokens: 300,
     });
@@ -92,7 +106,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         reply:
-          completion.choices[0]?.message?.content?.trim() ||
+          fitCloud(completion.choices[0]?.message?.content?.trim() ?? "") ||
           "Maaf, jawaban belum tersedia. Coba lagi atau kirim email ke zulmatoriq123@gmail.com.",
       },
       { headers: { "Cache-Control": "no-store" } }

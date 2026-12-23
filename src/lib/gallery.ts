@@ -6,7 +6,6 @@
 */
 
 export const GALLERY_SLOTS = [1, 2, 3, 4, 5] as const;
-export const GALLERY_SLOT_COUNT = GALLERY_SLOTS.length;
 
 /* Deskripsi dibatasi supaya caption dua baris tidak pernah mendorong bingkai. */
 export const MAX_GALLERY_DESCRIPTION = 80;
@@ -30,33 +29,12 @@ export type GalleryItem = {
   updatedAt: string | null;
 };
 
-/* Bentuk yang disimpan di database maupun di manifest Storage. */
-export type GalleryRecord = {
-  slot: number;
-  mediaType: MediaType | null;
-  mediaPath: string | null;
-  posterPath: string | null;
-  description: string;
-  updatedAt: string | null;
-};
-
 export function emptyGalleryItem(slot: number): GalleryItem {
   return {
     slot,
     mediaType: null,
     mediaUrl: null,
     posterUrl: null,
-    description: "",
-    updatedAt: null,
-  };
-}
-
-export function emptyGalleryRecord(slot: number): GalleryRecord {
-  return {
-    slot,
-    mediaType: null,
-    mediaPath: null,
-    posterPath: null,
     description: "",
     updatedAt: null,
   };

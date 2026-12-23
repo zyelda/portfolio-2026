@@ -22,7 +22,7 @@ export function cleanText(value: string) {
     .trim();
 }
 
-export type ParsedText =
+type ParsedText =
   | { ok: true; value: string }
   | { ok: false; error: string };
 

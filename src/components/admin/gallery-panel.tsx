@@ -1,15 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   GALLERY_SLOTS,
   MAX_GALLERY_DESCRIPTION,
   type GalleryItem,
 } from "@/lib/gallery";
+import { upload } from "@vercel/blob/client";
 import { prepareImage, prepareVideo } from "@/lib/media-prep";
+import { Kid } from "@/components/tree/kid";
+import { Doodle, Underline } from "@/components/tree/sketch-bits";
+import { btn, inkLink } from "@/components/tree/ui";
+
+const TILTS = [-1.6, 1.2, -0.8, 1.5, -1.2];
+const FILLERS = ["sun", "house", "flower", "cat", "heart"];
 
 /*
-  Lima kartu, satu per slot. Setiap kartu menyimpan berkas pilihannya sendiri
+  Lima bingkai foto, sama seperti di jemuran halaman depan. Setiap bingkai menyimpan berkas pilihannya sendiri
   supaya admin bisa menyiapkan beberapa slot sebelum menekan simpan, dan
   setiap kartu punya status sendiri supaya kegagalan satu slot tidak
   mengaburkan slot lain.
@@ -38,16 +45,39 @@ function defaults(item: GalleryItem | undefined): SlotDraft {
   };
 }
 
+/*
+  Berkas dikirim langsung dari peramban ke Vercel Blob. Server hanya
+  menerbitkan token unggah lalu memeriksa hasilnya, karena fungsi Vercel
+  menolak badan permintaan di atas 4,5 MB.
+*/
+function extensionOf(file: File) {
+  const fromName = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (/^(jpe?g|png|webp|avif|mp4|webm)$/.test(fromName)) return fromName;
+  return file.type.split("/")[1] ?? "bin";
+}
+
+async function sendToBlob(slot: number, file: File, prefix: string) {
+  const result = await upload(
+    `gallery/slot-${slot}/${prefix}-${Date.now()}.${extensionOf(file)}`,
+    file,
+    {
+      access: "public",
+      handleUploadUrl: "/api/admin/upload",
+      contentType: file.type || undefined,
+    }
+  );
+  return result.url;
+}
+
 export function GalleryPanel({
-  token,
   onUnauthorized,
 }: {
-  token: string;
   onUnauthorized: () => void;
 }) {
   const [slots, setSlots] = useState<GalleryItem[]>([]);
   const [drafts, setDrafts] = useState<Record<number, SlotDraft>>({});
   const [view, setView] = useState<"loading" | "ready" | "error">("loading");
+  const [loadError, setLoadError] = useState("");
   const [confirmSlot, setConfirmSlot] = useState(0);
   const inputs = useRef<Record<number, HTMLInputElement | null>>({});
   const previews = useRef<string[]>([]);
@@ -64,7 +94,6 @@ export function GalleryPanel({
 
     try {
       const response = await fetch("/api/admin/gallery", {
-        headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
 
@@ -86,10 +115,11 @@ export function GalleryPanel({
         return entries;
       });
       setView("ready");
-    } catch {
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Galeri gagal dimuat.");
       setView("error");
     }
-  }, [token, onUnauthorized]);
+  }, [onUnauthorized]);
 
   useEffect(() => {
     load();
@@ -102,10 +132,7 @@ export function GalleryPanel({
     };
   }, []);
 
-  const totals = useMemo(() => {
-    const filled = slots.filter((slot) => slot.mediaUrl).length;
-    return { filled, empty: GALLERY_SLOTS.length - filled };
-  }, [slots]);
+  const filled = slots.filter((slot) => slot.mediaUrl).length;
 
   const chooseFile = (slot: number, file: File | null) => {
     const current = drafts[slot];
@@ -159,17 +186,30 @@ export function GalleryPanel({
         }
       }
 
-      const form = new FormData();
-      form.set("slot", String(slot));
-      form.set("description", draft.description);
-      form.set("mediaType", mediaType);
-      if (media) form.set("media", media);
-      if (poster) form.set("poster", poster);
+      const payload: Record<string, unknown> = {
+        slot,
+        description: draft.description,
+      };
+
+      if (media) {
+        try {
+          payload.mediaType = mediaType;
+          payload.mediaUrl = await sendToBlob(slot, media, "media");
+          payload.posterUrl = poster ? await sendToBlob(slot, poster, "poster") : null;
+        } catch (error) {
+          const text = error instanceof Error ? error.message : "";
+          if (/401|sesi/i.test(text)) {
+            onUnauthorized();
+            return;
+          }
+          throw new Error(text ? `Unggah gagal. ${text}` : "Unggah ke penyimpanan gagal.");
+        }
+      }
 
       const response = await fetch("/api/admin/gallery", {
         method: "PUT",
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
 
       if (response.status === 401) {
@@ -178,10 +218,10 @@ export function GalleryPanel({
       }
 
       const json = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(json?.error ?? "Slot gagal disimpan.");
+      if (!response.ok) throw new Error(json?.error ?? "Foto gagal disimpan.");
 
       const saved = json?.slot as GalleryItem | undefined;
-      if (!saved) throw new Error("Server tidak mengirim slot hasil simpan.");
+      if (!saved) throw new Error("Server tidak mengirim hasil simpan.");
 
       setSlots((current) =>
         current.map((row) => (row.slot === slot ? saved : row))
@@ -192,7 +232,7 @@ export function GalleryPanel({
           ...defaults(saved),
           notice: {
             tone: "ok",
-            text: media ? `Tersimpan (${humanSize(media.size)}).` : "Deskripsi tersimpan.",
+            text: media ? `Tersimpan (${humanSize(media.size)}).` : "Keterangan tersimpan.",
           },
         },
       }));
@@ -210,7 +250,7 @@ export function GalleryPanel({
         busy: false,
         notice: {
           tone: "error",
-          text: error instanceof Error ? error.message : "Slot gagal disimpan.",
+          text: error instanceof Error ? error.message : "Foto gagal disimpan.",
         },
       });
     }
@@ -223,7 +263,6 @@ export function GalleryPanel({
     try {
       const response = await fetch(`/api/admin/gallery?slot=${slot}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
       });
 
       if (response.status === 401) {
@@ -232,7 +271,7 @@ export function GalleryPanel({
       }
 
       const json = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(json?.error ?? "Slot gagal dikosongkan.");
+      if (!response.ok) throw new Error(json?.error ?? "Foto gagal dihapus.");
 
       setSlots((current) =>
         current.map((row) =>
@@ -245,7 +284,7 @@ export function GalleryPanel({
         ...current,
         [slot]: {
           ...defaults(undefined),
-          notice: { tone: "ok", text: "Slot dikosongkan." },
+          notice: { tone: "ok", text: "Foto dihapus." },
         },
       }));
       setConfirmSlot(0);
@@ -262,206 +301,131 @@ export function GalleryPanel({
         busy: false,
         notice: {
           tone: "error",
-          text: error instanceof Error ? error.message : "Slot gagal dikosongkan.",
+          text: error instanceof Error ? error.message : "Foto gagal dihapus.",
         },
       });
     }
   };
 
   return (
-    <section aria-labelledby="admin-gallery-title">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-label text-[11px] text-ink-70">Bagian 01</p>
-          <h2
-            id="admin-gallery-title"
-            className="mt-1 font-display text-[1.7rem] leading-tight font-semibold"
-          >
-            Galeri lima slot
-          </h2>
-          <p className="mt-2 max-w-[52ch] text-sm text-ink-70">
-            Berkas dikecilkan di peramban sebelum diunggah. Gambar jadi WebP
-            dengan sisi terpanjang 1600 px, video dibatasi 12 MB dan 15 detik.
-          </p>
-        </div>
-        <p className="font-label text-[11px] text-ink-70">
-          {String(totals.filled).padStart(2, "0")} terisi /{" "}
-          {String(totals.empty).padStart(2, "0")} kosong
-        </p>
-      </div>
+    <section aria-labelledby="admin-gallery-title" className="mt-14">
+      <h2 id="admin-gallery-title" className="font-crayon text-[40px] leading-[46px]">
+        <Kid text="Galeri" />
+      </h2>
+      <p className="mt-2 max-w-[56ch] text-[20px] leading-7 text-[#5d5650]">
+        {view === "ready" ? `${filled} dari ${GALLERY_SLOTS.length} foto terisi. ` : ""}
+        Gambar dikecilkan otomatis. Video paling besar 12 MB dan 15 detik.
+      </p>
 
       {view === "loading" ? (
-        <p className="mt-6 font-mono text-[13px] text-ink-70">Memuat slot.</p>
+        <p role="status" className="font-crayon mt-8 text-[24px]">
+          Memuat foto
+        </p>
       ) : null}
 
       {view === "error" ? (
-        <div className="mt-6 border-l-2 border-clay pl-3">
-          <p className="text-sm text-clay">Slot galeri belum bisa dimuat.</p>
-          <button
-            type="button"
-            onClick={load}
-            className="press mt-3 inline-flex min-h-11 items-center border-2 border-ink bg-paper px-4 text-sm font-medium shadow-print-sm hover:bg-sun"
-          >
+        <div className="mt-8">
+          <p role="alert" className="text-[20px] text-[#a3261f]">
+            {loadError}
+          </p>
+          <button type="button" onClick={load} data-ink="button" className={`${btn} mt-4`}>
             Coba lagi
           </button>
         </div>
       ) : null}
 
       {view === "ready" ? (
-        <ul className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="mt-14 grid grid-cols-1 gap-x-12 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
           {GALLERY_SLOTS.map((slot) => {
             const item = slots.find((row) => row.slot === slot);
             const draft = drafts[slot] ?? defaults(item);
-            const draftIsVideo = Boolean(
-              draft.file?.type.startsWith("video/")
-            );
-            const videoSrc = draftIsVideo
-              ? draft.previewUrl
-              : !draft.file && item?.mediaType === "video"
-                ? item.mediaUrl
-                : null;
-            const imageSrc = videoSrc
-              ? null
-              : draft.previewUrl ?? item?.mediaUrl ?? item?.posterUrl ?? null;
+            const isVideo = draft.file ? draft.file.type.startsWith("video/") : item?.mediaType === "video";
+            const source = draft.previewUrl ?? item?.mediaUrl ?? null;
+            const changed = Boolean(draft.file) || draft.description !== (item?.description ?? "");
 
             return (
-              <li
-                key={slot}
-                className="flex flex-col border-2 border-ink bg-paper-warm p-4 shadow-print-sm"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <p className="font-label text-[11px] text-ink-70">
-                    Slot {String(slot).padStart(2, "0")}
-                  </p>
-                  <span
-                    className={`font-label border px-1.5 py-0.5 text-[11px] ${
-                      item?.mediaUrl ? "border-pine text-pine" : "border-ink/30 text-ink-70"
-                    }`}
-                  >
-                    {item?.mediaUrl ? "Terisi" : "Kosong"}
-                  </span>
-                </div>
-
-                <div className="relative mt-3 aspect-[4/5] overflow-hidden border border-ink/30 bg-paper">
-                  {videoSrc ? (
-                    <video
-                      src={videoSrc}
-                      poster={
-                        draft.file ? undefined : item?.posterUrl ?? undefined
-                      }
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="metadata"
-                      disablePictureInPicture
-                      aria-label={`Pratinjau video slot ${slot}`}
-                      className="h-full w-full object-cover grayscale-[0.15] sepia-[0.12]"
-                    />
-                  ) : imageSrc ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={imageSrc}
-                      alt={`Pratinjau slot ${slot}`}
-                      className="h-full w-full object-cover grayscale-[0.15] sepia-[0.12]"
-                    />
-                  ) : (
-                    <span className="flex h-full items-center justify-center px-3 text-center font-label text-[11px] text-ink-70">
-                      Slot kosong
-                    </span>
-                  )}
-                </div>
-
-                <label className="mt-4 block font-label text-[11px] text-ink-70">
-                  Berkas gambar atau video
-                  <input
-                    ref={(element) => {
-                      inputs.current[slot] = element;
-                    }}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm"
-                    onChange={(event) =>
-                      chooseFile(slot, event.target.files?.[0] ?? null)
-                    }
-                    className="mt-2 block w-full cursor-pointer border-2 border-ink/40 bg-paper px-2 py-2 font-sans text-[12px] text-ink file:mr-3 file:cursor-pointer file:border-2 file:border-ink file:bg-paper file:px-2 file:py-1 file:text-[11px] file:font-medium file:text-ink hover:file:bg-sun"
-                  />
-                </label>
-
-                {draft.file ? (
-                  <p className="mt-2 font-mono text-[11px] break-all text-ink-70">
-                    {draft.file.name} / {humanSize(draft.file.size)}
-                  </p>
-                ) : null}
-
-                <label className="mt-4 block font-label text-[11px] text-ink-70">
-                  Deskripsi
-                  <input
-                    type="text"
-                    value={draft.description}
-                    maxLength={MAX_GALLERY_DESCRIPTION}
-                    onChange={(event) => patch(slot, { description: event.target.value })}
-                    placeholder="Satu keterangan singkat"
-                    className="mt-2 h-10 w-full border-2 border-ink bg-paper px-2 font-sans text-[13px] tracking-normal normal-case text-ink placeholder:text-ink-70 focus-visible:ring-0"
-                  />
-                </label>
-                <p className="mt-1 text-right font-mono text-[11px] text-ink-70 tnum">
-                  {draft.description.length}/{MAX_GALLERY_DESCRIPTION}
-                </p>
-
-                <div className="mt-1 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => save(slot)}
-                    disabled={draft.busy}
-                    className="press min-h-11 flex-1 border-2 border-ink bg-ink px-3 text-sm font-medium text-paper shadow-print-sm hover:bg-pine disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {draft.busy ? "Menyimpan" : "Simpan slot"}
-                  </button>
-
-                  {item?.mediaUrl ? (
-                    confirmSlot === slot ? (
-                      <span className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => clear(slot)}
-                          disabled={draft.busy}
-                          className="press min-h-11 border-2 border-clay bg-clay px-3 text-sm font-medium text-paper disabled:opacity-50"
-                        >
-                          Yakin
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmSlot(0)}
-                          className="min-h-11 px-2 text-sm text-ink-70 underline underline-offset-4 hover:text-ink"
-                        >
-                          Batal
-                        </button>
-                      </span>
+              <li key={slot} className="flex flex-col">
+                <div data-ink="photo" data-tilt={TILTS[slot - 1]} className="relative px-4 pt-4 pb-4">
+                  <div data-ink={source ? "picture" : "box"} data-color="#fffdf6" className="relative h-[250px]">
+                    {source && isVideo ? (
+                      <video
+                        key={source}
+                        src={source}
+                        poster={draft.file ? undefined : (item?.posterUrl ?? undefined)}
+                        muted
+                        playsInline
+                        preload="auto"
+                        aria-label={`Video di bingkai ${slot}`}
+                        className="h-full w-full object-cover opacity-0"
+                      />
+                    ) : source ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={source} alt={`Foto di bingkai ${slot}`} width={800} height={800} className="h-full w-full object-cover opacity-0" />
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmSlot(slot)}
-                        className="press min-h-11 border-2 border-ink bg-paper px-3 text-sm font-medium text-ink shadow-print-sm hover:bg-clay hover:text-paper"
-                      >
-                        Kosongkan
-                      </button>
-                    )
+                      <Doodle name={FILLERS[slot - 1]} className="absolute inset-0 m-auto h-[150px] w-[150px]" />
+                    )}
+                  </div>
+                  <label htmlFor={`foto-${slot}`} className="mt-4 flex items-baseline justify-between gap-3 text-[18px] leading-6 text-[#5d5650]">
+                    Keterangan foto {slot}
+                    {draft.description.length > MAX_GALLERY_DESCRIPTION - 20 ? <span>sisa {MAX_GALLERY_DESCRIPTION - draft.description.length}</span> : null}
+                  </label>
+                  <div data-ink="lines" data-gap="42">
+                    <input
+                      id={`foto-${slot}`}
+                      type="text"
+                      value={draft.description}
+                      maxLength={MAX_GALLERY_DESCRIPTION}
+                      onChange={(event) => patch(slot, { description: event.target.value, notice: null })}
+                      placeholder="Satu kalimat pendek"
+                      className="block h-11 w-full bg-transparent px-1 text-[21px] placeholder:text-[#6a625b]"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
+                  <label data-ink="button" data-soft className={`${btn} px-5`}>
+                    {source ? "Ganti" : "Pilih foto"}
+                    <span className="sr-only"> untuk bingkai {slot}, gambar atau video</span>
+                    <input
+                      ref={(element) => {
+                        inputs.current[slot] = element;
+                      }}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm"
+                      onChange={(event) => chooseFile(slot, event.target.files?.[0] ?? null)}
+                      className="sr-only"
+                    />
+                  </label>
+                  <button type="button" onClick={() => save(slot)} disabled={draft.busy || !changed} data-ink="button" className={`${btn} px-5`}>
+                    {draft.busy ? "Menyimpan" : "Simpan"}
+                    <span className="sr-only"> foto {slot}</span>
+                  </button>
+                  {item?.mediaUrl && confirmSlot !== slot ? (
+                    <button type="button" onClick={() => setConfirmSlot(slot)} className={`${inkLink} px-1 text-[20px]`}>
+                      Hapus
+                      <span className="sr-only"> foto {slot}</span>
+                      <Underline />
+                    </button>
                   ) : null}
                 </div>
 
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="mt-2 min-h-5 text-[12px] leading-snug"
-                >
+                {confirmSlot === slot ? (
+                  <div role="group" aria-label={`Hapus foto ${slot}`} className="mt-4 flex flex-wrap items-center justify-center gap-4">
+                    <button type="button" onClick={() => clear(slot)} disabled={draft.busy} data-ink="button" data-color="#f0a59e" data-base="#fde6e3" className={`${btn} px-5`}>
+                      Ya, hapus
+                    </button>
+                    <button type="button" onClick={() => setConfirmSlot(0)} className={`${inkLink} px-1 text-[20px]`}>
+                      Batal
+                      <Underline />
+                    </button>
+                  </div>
+                ) : null}
+
+                <p role="status" aria-live="polite" className="mt-3 min-h-6 text-center text-[18px] leading-6">
                   {draft.notice ? (
-                    <span
-                      className={
-                        draft.notice.tone === "ok" ? "text-pine" : "text-clay"
-                      }
-                    >
-                      {draft.notice.text}
-                    </span>
+                    <span className={draft.notice.tone === "ok" ? "text-[#1f6b34]" : "text-[#a3261f]"}>{draft.notice.text}</span>
+                  ) : draft.file ? (
+                    <span className="text-[#5d5650]">Belum disimpan, {humanSize(draft.file.size)}</span>
                   ) : null}
                 </p>
               </li>

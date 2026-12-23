@@ -1,24 +1,20 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { useReducedMotion } from "motion/react";
 
-const emptySubscribe = () => () => {};
+const QUERY = "(prefers-reduced-motion: reduce)";
 
-/*
-  Preferensi reduced motion tidak tersedia di server. Kalau komponen langsung
-  bercabang dari nilainya, HTML server dan klien berbeda dan React melaporkan
-  hydration mismatch. Hook ini mengembalikan false pada render pertama, sama
-  seperti server, lalu nilai sebenarnya setelah hidrasi. Dengan begitu markup
-  cocok dulu, dan gerak dimatikan sesudahnya.
-*/
+function subscribe(listener: () => void) {
+  const media = window.matchMedia(QUERY);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+
+/* Server tidak tahu preferensi ini, jadi render pertama selalu false supaya markup server dan klien cocok. */
 export function useReducedMotionSafe() {
-  const prefersReduced = useReducedMotion();
-  const hydrated = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(QUERY).matches,
     () => false
   );
-
-  return hydrated ? Boolean(prefersReduced) : false;
 }

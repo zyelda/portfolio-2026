@@ -1,7 +1,6 @@
 /*
-  Satu sumber untuk alamat email dan tautan surel. Semua tombol "Kirim brief",
-  tautan footer, menu, dan command menu memakai helper ini supaya subjek selalu
-  ter-encode dan tidak ada alamat yang berbeda antar tempat.
+  Satu sumber untuk alamat email dan tautan surel, supaya subjek selalu
+  ter-encode dan alamatnya sama di semua tempat.
 */
 
 export const CONTACT_EMAIL = "zulmatoriq123@gmail.com";

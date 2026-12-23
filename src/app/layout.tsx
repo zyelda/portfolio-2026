@@ -1,38 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Courier_Prime, Fraunces, Libre_Franklin } from "next/font/google";
+import { Gochi_Hand, Schoolbell } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  axes: ["SOFT", "WONK", "opsz"],
-  display: "swap",
-});
-
-const libreFranklin = Libre_Franklin({
-  subsets: ["latin"],
-  variable: "--font-body",
-  display: "swap",
-});
-
-const courierPrime = Courier_Prime({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-courier",
-  display: "swap",
-});
-
 /*
-  Hanya untuk isi tempelan buku tamu. Dimuat tanpa preload supaya tidak
-  bersaing dengan font judul di layar pertama.
+  Dua huruf tulisan tangan anak: Gochi Hand yang tebal dan goyah untuk judul
+  dan tombol, Schoolbell yang lebih tipis untuk kalimat. Keduanya dipilih
+  karena garisnya setebal krayon dan pensil di gambar, jadi tulisan dan
+  gambar terlihat dibuat oleh tangan yang sama.
 */
-const caveat = Caveat({
-  subsets: ["latin"],
-  variable: "--font-hand",
-  display: "swap",
-  preload: false,
-});
+const crayon = Gochi_Hand({ weight: "400", subsets: ["latin"], variable: "--font-gochi", display: "swap" });
+const pencil = Schoolbell({ weight: "400", subsets: ["latin"], variable: "--font-schoolbell", display: "swap" });
 
 /*
   Alamat kanonis dipakai metadata sosial dan canonical. Di Vercel, env ini
@@ -41,7 +19,7 @@ const caveat = Caveat({
 const siteUrl =
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://zoelmatoriq.vercel.app";
 
-const siteTitle = "Aditias Zulmatoriq | Software Engineer";
+const siteTitle = "Aditias Zulmatoriq";
 const siteDescription =
   "Saya Aditias Zulmatoriq, software engineer dari Mataram. Saya membangun aplikasi web, mulai dari database sampai tampilan.";
 
@@ -84,7 +62,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4ecdc",
+  themeColor: "#ffffff",
   colorScheme: "light",
 };
 
@@ -92,24 +70,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id">
-      <body
-        className={cn(
-          "min-h-screen bg-paper font-sans text-ink antialiased",
-          fraunces.variable,
-          libreFranklin.variable,
-          courierPrime.variable,
-          caveat.variable
-        )}
-      >
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:border-2 focus:border-ink focus:bg-paper focus:px-4 focus:py-3 focus:text-sm focus:font-medium focus:text-ink focus:shadow-print-sm"
-        >
-          Lewati ke konten
-        </a>
-        <main id="main" className="relative flex min-h-screen flex-col">{children}</main>
-      </body>
+    <html lang="id" className={cn(crayon.variable, pencil.variable)}>
+      <body className="min-h-screen bg-white text-[#2b2724] antialiased">{children}</body>
     </html>
   );
 }

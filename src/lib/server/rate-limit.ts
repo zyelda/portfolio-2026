@@ -8,7 +8,7 @@
 const MAX_KEYS = 5000;
 const buckets = new Map<string, Map<string, number[]>>();
 
-export function clientKey(req: Request) {
+function clientKey(req: Request) {
   const forwarded = req.headers.get("x-vercel-forwarded-for");
   const real = req.headers.get("x-real-ip");
   const chain = req.headers.get("x-forwarded-for");
@@ -27,7 +27,7 @@ function prune(entries: Map<string, number[]>, now: number, windowMs: number) {
   }
 }
 
-export type LimitResult =
+type LimitResult =
   | { ok: true }
   | { ok: false; retryAfter: number };
 

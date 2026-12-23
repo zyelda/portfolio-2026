@@ -2,28 +2,33 @@ import { Octokit } from "octokit";
 
 const octokit = new Octokit({ auth: process.env.GITHUB_TOKEN });
 
-export async function getGithubRepos() {
+export type Repo = {
+  id: number;
+  name: string;
+  url: string;
+  site: string | null;
+  language: string | null;
+  updated: string;
+};
+
+export async function getGithubRepos(): Promise<Repo[]> {
   try {
-    const { data: repos } = await octokit.rest.repos.listForUser({
+    const { data } = await octokit.rest.repos.listForUser({
       username: "zyelda",
       sort: "updated",
       per_page: 6,
       type: "owner",
     });
 
-    return repos.map((repo) => ({
+    return data.map((repo) => ({
       id: repo.id,
-      title: repo.name.replace(/-/g, " ").toUpperCase(),
-      tech_stack: [repo.language].filter(Boolean),
-      repo_link: repo.html_url,
-      demo_link: repo.homepage,
-      stars: repo.stargazers_count,
-      last_updated: new Date(repo.pushed_at!).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }),
-      topics: repo.topics,
+      name: repo.name,
+      url: repo.html_url,
+      site: repo.homepage || null,
+      language: repo.language ?? null,
+      updated: repo.pushed_at
+        ? new Date(repo.pushed_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+        : "tidak tercatat",
     }));
   } catch (error) {
     console.error("GitHub Fetch Error:", error);

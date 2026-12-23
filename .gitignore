@@ -41,6 +41,8 @@ yarn-error.log*
 # catatan kerja agen, tidak ikut dipublikasikan
 AGENTS.md
 antislop.md
+DESIGN-sequel.md
+.claude/
 
 # vercel
 .vercel
@@ -48,3 +50,6 @@ antislop.md
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# neon
+.neon
