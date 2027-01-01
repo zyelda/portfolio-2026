@@ -80,7 +80,6 @@ export function mintaCuaca() {
     .catch(() => (cuaca = "gagal"))
     .finally(kabari);
 }
-export const useCuaca = () => useSyncExternalStore(langganan, bacaCuaca, () => null);
 
 const KURANG = "(prefers-reduced-motion: reduce)";
 export const useKurangGerak = () =>

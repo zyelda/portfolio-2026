@@ -66,17 +66,6 @@ const checks = [
     },
   },
   {
-    name: "Musik (Last.fm)",
-    needs: ["LASTFM_USERNAME", "LASTFM_API_KEY"],
-    run: async () => {
-      const query = new URLSearchParams({ method: "user.getrecenttracks", user: env("LASTFM_USERNAME"), api_key: env("LASTFM_API_KEY"), format: "json", limit: "1" });
-      const { json } = await get(`https://ws.audioscrobbler.com/2.0/?${query}`);
-      if (json?.error === 33) throw new Error("perlu langganan Last.fm Pro (error 33)");
-      if (json?.error) throw new Error(json.message);
-      return `lagu terakhir: ${[json?.recenttracks?.track].flat()[0]?.name ?? "belum ada"}`;
-    },
-  },
-  {
     name: "Musik cadangan (ListenBrainz)",
     needs: ["LISTENBRAINZ_USERNAME"],
     run: async () => {

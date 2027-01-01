@@ -58,8 +58,7 @@ Buka `http://localhost:3000`. Semua variabel dijelaskan di `.env.example`:
 | `ADMIN_PASSWORD` | Login `/admin`, minimal 8 karakter |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Tanya jawab |
 | `STATSFM_USERNAME` | Lagu Spotify yang sedang diputar. Isi dengan ID dari alamat profil stats.fm |
-| `LASTFM_USERNAME`, `LASTFM_API_KEY` | Cadangan musik. Perlu Last.fm Pro sejak Desember 2026 |
-| `LISTENBRAINZ_USERNAME` | Cadangan musik berikutnya |
+| `LISTENBRAINZ_USERNAME` | Cadangan musik |
 | `WAKATIME_LANGUAGES_URL`, `WAKATIME_ACTIVITY_URL` | Tautan share JSON WakaTime |
 | `GITHUB_TOKEN` | Studi kasus, peta kontribusi, dan tanya isi kode. Peta kontribusi wajib memakai token |
 
@@ -67,7 +66,6 @@ Buka `http://localhost:3000`. Semua variabel dijelaskan di `.env.example`:
 |---|---|
 | `npm run build` | Build produksi |
 | `npm run lint` | Periksa kode dengan ESLint |
-| `npm run check:music` | Pantau stats.fm selama dua menit untuk melihat seberapa cepat lagu terbaca |
 | `npm run check:services` | Coba setiap layanan sekali, tanpa mencetak isi kunci |
 
 ## Sumber data

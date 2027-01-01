@@ -11,7 +11,7 @@ export type Lagu = {
   /* Hanya untuk lagu yang sedang diputar: posisi lagu saat `at`. */
   progress?: { ms: number; durationMs: number; at: string } | null;
 };
-type Sumber = "statsfm" | "lastfm" | "listenbrainz";
+type Sumber = "statsfm" | "listenbrainz";
 export type Putaran = { status: "playing" | "last-played" | "recorded"; source: Sumber | "catatan"; track: Lagu };
 
 type Hasil = { playing: Lagu | null; last: Lagu | null };
@@ -62,25 +62,6 @@ async function dariStatsfm(user: string): Promise<Hasil> {
   return { playing: null, last: akhir?.track?.name ? keLagu(akhir.track, akhir.endTime ?? null) : null };
 }
 
-/* Sejak 1 Desember 2026 Last.fm menjawab error 33 kalau pemilik kunci tidak berlangganan Pro. */
-async function dariLastfm(user: string, key: string): Promise<Hasil> {
-  const query = new URLSearchParams({ method: "user.getrecenttracks", user, api_key: key, format: "json", limit: "2", extended: "0" });
-  const response = await fetch(`https://ws.audioscrobbler.com/2.0/?${query}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-  const json = await response.json().catch(() => null);
-  if (!response.ok || json?.error) throw new Error(`Last.fm ${json?.error ?? response.status}: ${json?.message ?? "gagal"}`);
-
-  type Entri = { name?: string; artist?: { "#text"?: string }; image?: { "#text"?: string }[]; date?: { uts?: string }; "@attr"?: { nowplaying?: string } };
-  const raw = json?.recenttracks?.track;
-  const entri: Entri[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  const ubah = (e?: Entri): Lagu | null =>
-    e?.name ? { title: e.name, artist: e.artist?.["#text"] ?? "", cover: e.image?.at(-1)?.["#text"] || null, playedAt: lama(e.date?.uts) } : null;
-
-  return {
-    playing: ubah(entri.find((e) => e["@attr"]?.nowplaying === "true")),
-    last: ubah(entri.find((e) => e["@attr"]?.nowplaying !== "true")),
-  };
-}
-
 async function dariListenBrainz(user: string): Promise<Hasil> {
   const baca = async (path: string): Promise<Lagu | null> => {
     const response = await fetch(`https://api.listenbrainz.org/1/user/${encodeURIComponent(user)}/${path}`, {
@@ -103,17 +84,13 @@ async function dariListenBrainz(user: string): Promise<Hasil> {
 
 /* Lagu terakhir yang berhasil dibaca bertahan di cache selama sumbernya gagal. */
 const statsfm = unstable_cache(dariStatsfm, ["musik-statsfm"], { revalidate: 5 });
-const lastfm = unstable_cache(dariLastfm, ["musik-lastfm"], { revalidate: 20 });
 const listenbrainz = unstable_cache(dariListenBrainz, ["musik-listenbrainz"], { revalidate: 30 });
 
 export async function bacaPutaran(): Promise<Putaran> {
   const utama = process.env.STATSFM_USERNAME?.trim();
-  const user = process.env.LASTFM_USERNAME?.trim();
-  const key = process.env.LASTFM_API_KEY?.trim();
   const cadangan = process.env.LISTENBRAINZ_USERNAME?.trim();
   const sumber: [Sumber, () => Promise<Hasil>][] = [];
   if (utama) sumber.push(["statsfm", () => statsfm(utama)]);
-  if (user && key) sumber.push(["lastfm", () => lastfm(user, key)]);
   if (cadangan) sumber.push(["listenbrainz", () => listenbrainz(cadangan)]);
 
   for (const [source, baca] of sumber) {

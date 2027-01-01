@@ -41,6 +41,7 @@ yarn-error.log*
 # catatan kerja agen, tidak ikut dipublikasikan
 AGENTS.md
 antislop.md
+DESIGN.md
 DESIGN-sequel.md
 .claude/
 

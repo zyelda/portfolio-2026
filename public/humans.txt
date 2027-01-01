@@ -6,3 +6,9 @@ Musik: stats.fm
 Kontribusi dan repo: GitHub
 Waktu coding: WakaTime
 Screenshot website: Microlink
+
+Ikon
+Logo tools: Devicon (https://github.com/devicons/devicon), MIT
+Logo AWS: aws-icons (https://github.com/MKAbuMattar/aws-icons), MIT
+Logo Hapi: https://hapi.dev
+Nama dan logo tetap milik pemiliknya masing-masing.
