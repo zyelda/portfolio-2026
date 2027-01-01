@@ -11,21 +11,17 @@ let schemaReady: Promise<void> | null = null;
 
 /* Dijalankan sekali per instance, aman diulang. */
 const SCHEMA = [
-  `create table if not exists anonymous_messages (
-    id text primary key default gen_random_uuid()::text,
-    message text not null,
-    created_at timestamptz not null default now(),
-    is_hidden boolean not null default false
-  )`,
-  `create index if not exists anonymous_messages_public_idx
-    on anonymous_messages (is_hidden, created_at desc)`,
-  `create table if not exists gallery_slots (
-    slot smallint primary key check (slot between 1 and 5),
-    media_type text not null check (media_type in ('image', 'video')),
-    media_url text not null,
-    poster_url text,
-    description text not null default '' check (char_length(description) <= 80),
+  `create table if not exists site_content (
+    key text primary key,
+    value jsonb not null,
     updated_at timestamptz not null default now()
+  )`,
+  `create table if not exists site_monitor (
+    url text primary key,
+    checks jsonb not null default '[]'::jsonb,
+    shot text,
+    shot_at timestamptz,
+    shot_try timestamptz
   )`,
 ];
 

@@ -14,7 +14,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   /*
-    Unggahan galeri admin dikirim langsung dari peramban ke API Vercel Blob,
+    Unggahan dari /admin dikirim langsung dari peramban ke API Vercel Blob,
     jadi host itu harus diizinkan di connect-src.
   */
   `connect-src 'self' https://vercel.com https://*.blob.vercel-storage.com${
@@ -48,7 +48,10 @@ const nextConfig: NextConfig = {
   reactCompiler: false,
   poweredByHeader: false,
 
-  images: { formats: ["image/avif", "image/webp"] },
+  images: {
+    formats: ["image/avif", "image/webp"],
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com", pathname: "/situs/**" }],
+  },
 
   async headers() {
     return [

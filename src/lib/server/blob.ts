@@ -1,7 +1,7 @@
 import { del } from "@vercel/blob";
 
 /*
-  Berkas galeri diunggah langsung dari peramban ke Vercel Blob (lewat token
+  Berkas dari /admin diunggah langsung dari peramban ke Vercel Blob (lewat token
   sekali pakai dari /api/admin/upload), karena fungsi Vercel menolak badan
   permintaan di atas 4,5 MB. Akibatnya server tidak melihat berkas sebelum
   tersimpan, jadi pemeriksaan magic bytes dilakukan sesudahnya: beberapa
@@ -9,7 +9,7 @@ import { del } from "@vercel/blob";
   dihapus sebelum URL-nya boleh masuk database.
 */
 
-type Sniffed = { mime: string; ext: string; kind: "image" | "video" };
+type Sniffed = { mime: string; ext: string; kind: "image" | "pdf" };
 
 function ascii(bytes: Uint8Array, start: number, length: number) {
   return String.fromCharCode(...bytes.slice(start, start + length));
@@ -32,12 +32,9 @@ function sniff(bytes: Uint8Array): Sniffed | null {
     if (brand === "avif" || brand === "avis") {
       return { mime: "image/avif", ext: "avif", kind: "image" };
     }
-    if (["isom", "iso2", "iso5", "iso6", "mp41", "mp42", "avc1", "dash", "M4V ", "qt  "].includes(brand)) {
-      return { mime: "video/mp4", ext: "mp4", kind: "video" };
-    }
   }
-  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
-    return { mime: "video/webm", ext: "webm", kind: "video" };
+  if (ascii(bytes, 0, 5) === "%PDF-") {
+    return { mime: "application/pdf", ext: "pdf", kind: "pdf" };
   }
   return null;
 }
@@ -47,8 +44,7 @@ export const ALLOWED_UPLOAD_TYPES = [
   "image/png",
   "image/webp",
   "image/avif",
-  "video/mp4",
-  "video/webm",
+  "application/pdf",
 ];
 
 export function hasBlobStore() {
@@ -62,11 +58,8 @@ function storeId() {
   return match?.[1]?.toLowerCase() ?? "";
 }
 
-/*
-  Hanya URL dari store milik sendiri dan folder slot yang sama yang diterima.
-  Tanpa ini, admin yang sesinya dicuri bisa menautkan galeri ke host mana pun.
-*/
-export function isOwnSlotUrl(value: unknown, slot: number): value is string {
+/* Hanya berkas dari store sendiri di folder situs/ yang boleh diperiksa dan dihapus. */
+export function milikSendiri(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 500) return false;
 
   try {
@@ -77,7 +70,7 @@ export function isOwnSlotUrl(value: unknown, slot: number): value is string {
     const id = storeId();
     if (id && !url.hostname.toLowerCase().startsWith(`${id}.`)) return false;
 
-    return url.pathname.startsWith(`/gallery/slot-${slot}/`);
+    return url.pathname.startsWith("/situs/");
   } catch {
     return false;
   }

@@ -1,34 +1,37 @@
 @import "tailwindcss";
 
-/*
-  Kertas gambar putih, tinta pensil hangat, dan dua huruf tulisan tangan.
-  Warna krayon hidup di dalam gambar (engine/palette.ts), bukan di sini.
-*/
-@theme inline {
-  --color-graphite: #2b2724;
-  --color-pencil: #5d5650;
-  --color-crayon-blue: #2f6fcf;
-  --font-crayon: var(--font-gochi), "Comic Sans MS", cursive;
-  --font-pencil: var(--font-schoolbell), "Comic Sans MS", cursive;
+/* Palet Grafit. Kontras terhadap latar: teks 15,96, redup 6,88, aksen 11,46. */
+:root {
+  --latar: #17191c;
+  --teks: #f2f4f5;
+  --redup: #9aa3ab;
+  --aksen: #9bd8ff;
+  --garis: rgb(242 244 245 / 0.22);
 }
 
 @layer base {
-  /* clip, bukan hidden: overflow hidden menjadikan html wadah gulir baru dan merusak perhitungan posisi kamera. */
   html {
     overflow-x: clip;
-    scroll-padding-top: 0;
-    background: #fff;
+    background: var(--latar);
+    color: var(--teks);
+    scroll-behavior: smooth;
   }
 
   body {
     overflow-x: clip;
-    font-family: var(--font-schoolbell), "Comic Sans MS", cursive;
-    font-synthesis: none;
+    font-family: var(--font-gantari), system-ui, sans-serif;
     text-rendering: optimizeLegibility;
   }
 
-  p {
+  p,
+  dd {
     text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   a[href],
@@ -44,205 +47,131 @@
     cursor: not-allowed;
   }
 
-  /* Halaman depan: kertas gambar putih, tulisan pensil, judul krayon. */
-  .theme-sketch {
-    color: var(--color-graphite);
-    background: #fff;
-    font-family: var(--font-schoolbell), "Comic Sans MS", cursive;
-    font-size: 20px;
-    line-height: 1.45;
+  :focus-visible {
+    outline: 3px solid var(--aksen);
+    outline-offset: 4px;
   }
 
   ::selection {
-    background: #ffe27a;
-    color: #2b2724;
+    background: var(--aksen);
+    color: var(--latar);
   }
 
-  :focus-visible {
-    outline: 3px solid var(--color-crayon-blue);
-    outline-offset: 3px;
-  }
-
-  /* Fokus kolom tulis digambar di kanvas. Garis transparan tetap ada untuk mode kontras tinggi. */
-  [data-ink="lines"] :is(input, textarea):focus-visible {
-    outline-color: transparent;
-  }
-
-  ::-webkit-scrollbar {
-    width: 10px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: #fff;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: #cfc8c0;
-    border: 2px solid #fff;
-    border-radius: 9999px;
-  }
-}
-
-@layer utilities {
-  /* Sudut yang tidak sama membuat tepinya terlihat digambar dengan pensil. */
-  .sketch-pill {
-    border: 2px solid var(--color-graphite);
-    border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
-  }
-
-  .hint-draw path {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-    animation: hint-draw 1.2s 0.4s ease-out forwards;
-  }
-
-  @keyframes hint-draw {
-    to {
-      stroke-dashoffset: 0;
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
     }
-  }
 
-  .hint-nudge {
-    animation: hint-nudge 1.4s 1.6s ease-in-out 3;
-  }
-
-  @keyframes hint-nudge {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(6px);
-    }
-  }
-
-  .pinwheel-spin {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: pinwheel 2.4s linear infinite;
-  }
-
-  @keyframes pinwheel {
-    to {
-      transform: rotate(360deg);
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
     }
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/*
-  Dunia gambar di halaman depan. Kanvas dan semua papan isi berada di
-  lapisan tetap; halaman hanya digulir di ruang kosong .stage-spacer.
-  overflow: clip (bukan hidden) supaya lapisan ini tidak menjadi wadah
-  gulir: fokus keyboard tidak boleh menggeser isinya diam-diam.
-*/
-.world-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  overflow: clip;
-  pointer-events: none;
-}
-
-.world-board {
-  position: absolute;
-  left: 0;
-  top: 0;
-  visibility: hidden;
-  transform-origin: 0 0;
-  pointer-events: auto;
-}
-
-html.tree-moving .world-board {
-  will-change: transform;
-}
-
-.snap-mark {
-  position: absolute;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  scroll-snap-align: start;
-}
-
-html.tree-snap {
-  scroll-snap-type: y proximity;
-}
-
-/*
-  Huruf krayon: tiap huruf punya tiga posisi (--k0..2). Engine mengganti
-  data-boil di papan seirama goyangan garis kanvas, dan butiran di mask
-  sama halusnya dengan butiran krayon pada gambar.
-*/
-.kid-ink {
-  mask-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4BAMAAADLSivhAAAAHlBMVEUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC3KG9qAAAACHRSTlP/bjwAAAAAADmdpCkAAANlSURBVHjatVnbldwwCOXRAEoaYLQNcOL+e9oKcvJhW5ZthPDMRj+z47UAweUCGoDFoC2EaKEAABQAMP+F9hgRAEAAQPdt3WrfWYeitrVA/AZvnwXyy+D/LNKrVYeZu07tHipAvQlR5e7/tL2jq0za3KcAUCW0xfFR/2dZw8APfUE20dUDZb6C9/T2jpzOQHoTNlW3RMYjEDXx5LwpD9GFsRd4Yi9D5oDomPowqNw20Wq2DQX+eonn0TO675E52T/FBjowoLuTDYDPz9mXpR9m9c8TxeLL/erQU8CwhxPL1FUAY+8r0OsOYTnzJvc+rweQS6dJx/6uHrViEB+KPUy5sJQDE+JlhJ5FSZh2miEpDg2TZ9K/2h6aEteeZ+gaJCEL4gO2pDgIMfPKse+v40VpqN7EvHoV34lyvr+/fJSZ9qRYyccpb77YOqxMEhDpCoQ/2sXDkV8yXVLVk2eVbWArjU5BJ5AY0SB3eOQSTGASXcUYRIjN7u2mzQMkUSXGB+G1W/aInz52y7L6aZvKQIQ9fijbGvSY0wnw+SHyy5hnIrtKqHFxvmimlpfBgewIFiaOh/BWQ7FvE7kEHvszYbr9oDRdSWIMomk0ai9Kd+Dwk2Z//a5BxMyNO30y37lA20B/JmHl0X5KFPkBd+tVvw7tlRvA7JYIOodfrnRtZuGzaXppWGBriuiyu7r6SPo48ifTonbby/3gDO8Va4m6NlC3gcBNHyl47OuuOorTGSo6wTn3/bQ8oSJubsJD9apcLz7dJgNPvJb4fKkhVJJ8qtiJ7/20OIjhPJYwvis4eyPFzDVFQDzAwIBFMGzKbVeL7Sg8RYHNqVPK5RjPS9/0kgJb27skSm6bKWwet85TVJL2RZOBAKAYAP6GuKmYjBfVf8aT5kdjp/KYQzkok3VaQUvTQq4ReyHBN+9YesSXyznkQqu5Vde8cnFBovneB4fNsobgNrAzCLYRCWc+oTe5tD7NuqAOtz6v21g0F1NuDqDZLWyi94+i8kpfzu+BuMBo60aOp7XDSB9kO2Y7FXh4u4h+YbZU80oHneDML5T9nWL80w9dBwU98Rnf2styYTzrvYtvwXFwEL/8aVwz3XlrR4NtFy6zDjxM+if9ZYoeJQBFHdxuk/ZPVv/iXTD+xMW3vNcAYGpw/gcaujE9orCqhgAAAABJRU5ErkJggg==");
-  mask-size: 120px 120px;
-  padding: 0.12em 0.06em;
-  margin: -0.12em -0.06em;
-}
-
-/* Mask dimatikan selama kamera bergerak: menghitungnya di setiap frame membuat gulir tersendat. */
-html.tree-moving .kid-ink {
-  mask-image: none;
-}
-
-.kid-word {
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.kid i {
-  display: inline-block;
-  font-style: normal;
-  transform: var(--k0);
-}
-
-[data-boil="1"] .kid i {
-  transform: var(--k1);
-}
-
-[data-boil="2"] .kid i {
-  transform: var(--k2);
-}
-
-/* Isi awan yang panjang bisa digulir; batang gulirnya dibuat setipis goresan pensil. */
-.ink-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-pencil) transparent;
-}
-
-.cert-overlay {
-  animation: cert-overlay-in 300ms ease-out;
-}
-
-@keyframes cert-overlay-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cert-overlay {
-    animation: none;
+@layer components {
+  .tombol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 26px;
+    border: 1.5px solid currentColor;
+    border-radius: 999px;
+    color: var(--teks);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
   }
 
-  html.tree-snap {
-    scroll-snap-type: none;
+  .tombol svg {
+    flex: none;
+  }
+
+  .tombol:hover {
+    background: var(--teks);
+    border-color: var(--teks);
+    color: var(--latar);
+  }
+
+  .tombol-isi {
+    background: var(--teks);
+    border-color: var(--teks);
+    color: var(--latar);
+  }
+
+  .tombol-isi:hover {
+    background: var(--aksen);
+    border-color: var(--aksen);
+  }
+
+  .tombol:active {
+    transform: scale(0.96);
+  }
+
+  .tombol:disabled {
+    background: transparent;
+    border-color: var(--garis);
+    color: var(--redup);
+    transform: none;
+  }
+
+  /* Relief arus. Gambarnya dipakai sampai kanvasnya hidup, dan seterusnya bila gerak dikurangi. */
+  .arus {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url("/tekstur/arus.webp") 50% / cover var(--aksen);
+    background-blend-mode: soft-light;
+    pointer-events: none;
+  }
+
+  .arus[data-hidup] {
+    background-image: none;
+  }
+
+  .arus canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Butir yang sama di seluruh halaman, jadi semua bagian terasa dari satu bahan. */
+  :is(.situs, .admin)::after {
+    position: fixed;
+    inset: 0;
+    z-index: 9;
+    background: url("/tekstur/butir.webp");
+    content: "";
+    opacity: 0.075;
+    pointer-events: none;
+  }
+
+  .teks-tombol {
+    min-height: 44px;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 6px;
+  }
+
+  .teks-tombol:hover {
+    color: var(--aksen);
+    text-decoration-thickness: 3px;
+  }
+
+  .teks-tombol:active {
+    transform: translateY(1px);
+  }
+
+  .teks-tombol:disabled {
+    color: var(--redup);
+    text-decoration: none;
   }
 }

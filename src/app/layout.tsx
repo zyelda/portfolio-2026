@@ -1,16 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Gochi_Hand, Schoolbell } from "next/font/google";
+import { Gantari } from "next/font/google";
 import "./globals.css";
-import { cn } from "@/lib/utils";
 
-/*
-  Dua huruf tulisan tangan anak: Gochi Hand yang tebal dan goyah untuk judul
-  dan tombol, Schoolbell yang lebih tipis untuk kalimat. Keduanya dipilih
-  karena garisnya setebal krayon dan pensil di gambar, jadi tulisan dan
-  gambar terlihat dibuat oleh tangan yang sama.
-*/
-const crayon = Gochi_Hand({ weight: "400", subsets: ["latin"], variable: "--font-gochi", display: "swap" });
-const pencil = Schoolbell({ weight: "400", subsets: ["latin"], variable: "--font-schoolbell", display: "swap" });
+/* Gantari dirancang di Indonesia; bentuknya tegas di ukuran besar dan tetap terbaca di ukuran kecil. */
+const gantari = Gantari({ subsets: ["latin"], variable: "--font-gantari", display: "swap" });
 
 /*
   Alamat kanonis dipakai metadata sosial dan canonical. Di Vercel, env ini
@@ -21,7 +14,7 @@ const siteUrl =
 
 const siteTitle = "Aditias Zulmatoriq";
 const siteDescription =
-  "Saya Aditias Zulmatoriq, software engineer dari Mataram. Saya membangun aplikasi web, mulai dari database sampai tampilan.";
+  "Aditias Zulmatoriq (Toriq), desainer UI/UX dan web developer di Mataram, Lombok. Merancang web, lalu membangunnya.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -35,7 +28,7 @@ export const metadata: Metadata = {
   creator: "Aditias Zulmatoriq",
   keywords: [
     "Aditias Zulmatoriq",
-    "software engineer",
+    "UI/UX designer",
     "web developer",
     "Next.js",
     "React",
@@ -62,16 +55,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
-  colorScheme: "light",
+  themeColor: "#17191c",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className={cn(crayon.variable, pencil.variable)}>
-      <body className="min-h-screen bg-white text-[#2b2724] antialiased">{children}</body>
+    <html lang="id" className={gantari.variable}>
+      <body className="min-h-screen antialiased">{children}</body>
     </html>
   );
 }

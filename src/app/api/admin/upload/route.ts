@@ -4,14 +4,15 @@ import { requireAdmin } from "@/lib/server/admin-session";
 import { ALLOWED_UPLOAD_TYPES, hasBlobStore } from "@/lib/server/blob";
 import { guardOrigin } from "@/lib/server/origin";
 import { jsonError } from "@/lib/server/http";
-import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "@/lib/gallery";
+
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export const dynamic = "force-dynamic";
 
 /*
   Menerbitkan token unggah sekali pakai untuk Vercel Blob. Berkasnya sendiri
   tidak lewat server ini. Token hanya diberikan ke sesi admin, dibatasi ke
-  folder gallery/slot-N/, tipe media yang diizinkan, dan ukuran maksimum.
+  folder situs/, tipe media yang diizinkan, dan ukuran maksimum.
 */
 export async function POST(req: Request) {
   const blocked = guardOrigin(req);
@@ -32,12 +33,12 @@ export async function POST(req: Request) {
       body,
       request: req,
       onBeforeGenerateToken: async (pathname) => {
-        if (!/^gallery\/slot-[1-5]\/[\w.-]+$/.test(pathname)) {
+        if (!/^situs\/[a-z]+\/[\w.-]+$/.test(pathname)) {
           throw new Error("Lokasi berkas tidak diizinkan.");
         }
         return {
           allowedContentTypes: ALLOWED_UPLOAD_TYPES,
-          maximumSizeInBytes: Math.max(MAX_IMAGE_BYTES, MAX_VIDEO_BYTES),
+          maximumSizeInBytes: MAX_UPLOAD_BYTES,
           addRandomSuffix: true,
           cacheControlMaxAge: 60 * 60 * 24 * 365,
         };

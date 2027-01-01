@@ -1,0 +1,8 @@
+Dirancang dan dibangun oleh Aditias Zulmatoriq, Mataram, Lombok.
+
+Data
+Angin dan cuaca: Weather data by Open-Meteo.com (https://open-meteo.com), CC BY 4.0
+Musik: stats.fm
+Kontribusi dan repo: GitHub
+Waktu coding: WakaTime
+Screenshot website: Microlink

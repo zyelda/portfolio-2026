@@ -15,7 +15,7 @@ export function jsonError(status: number, error: string, headers?: HeadersInit) 
   return NextResponse.json({ error }, { status, headers });
 }
 
-export async function readJsonObject(req: Request): Promise<JsonBody> {
+export async function readJsonObject(req: Request, maxBytes = MAX_JSON_BYTES): Promise<JsonBody> {
   const type = req.headers.get("content-type") ?? "";
   if (!type.toLowerCase().includes("application/json")) {
     return {
@@ -25,7 +25,7 @@ export async function readJsonObject(req: Request): Promise<JsonBody> {
   }
 
   const declared = Number(req.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) {
+  if (Number.isFinite(declared) && declared > maxBytes) {
     return {
       ok: false,
       response: jsonError(413, "Isi permintaan terlalu besar."),

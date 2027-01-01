@@ -26,11 +26,11 @@ const checks = [
     },
   },
   {
-    name: "Penyimpanan foto (Vercel Blob)",
+    name: "Penyimpanan berkas (Vercel Blob)",
     needs: ["BLOB_READ_WRITE_TOKEN"],
     run: async () => {
-      const { blobs } = await list({ prefix: "gallery/", limit: 100 });
-      return `${blobs.length} berkas galeri`;
+      const { blobs } = await list({ prefix: "situs/", limit: 100 });
+      return `${blobs.length} berkas situs`;
     },
   },
   {
@@ -42,7 +42,7 @@ const checks = [
     },
   },
   {
-    name: "Burung (Groq)",
+    name: "Tanya jawab (Groq)",
     needs: ["GROQ_API_KEY"],
     run: async () => {
       const { response } = await get("https://api.groq.com/openai/v1/models", { Authorization: `Bearer ${env("GROQ_API_KEY")}` });
@@ -51,7 +51,33 @@ const checks = [
     },
   },
   {
-    name: "Musik (ListenBrainz)",
+    name: "Musik (stats.fm)",
+    needs: ["STATSFM_USERNAME"],
+    run: async () => {
+      const base = `https://api.stats.fm/api/v1/users/${encodeURIComponent(env("STATSFM_USERNAME"))}`;
+      const { response, json } = await get(base);
+      if (response.status === 404) throw new Error("profil tidak ditemukan");
+      if (!response.ok) throw new Error(`ditolak (${response.status})`);
+      const izin = json?.item?.privacySettings ?? {};
+      const tutup = [["currentlyPlaying", "Currently playing"], ["recentlyPlayed", "Recently played"]].filter(([k]) => izin[k] === false);
+      if (tutup.length) throw new Error(`masih privat: ${tutup.map(([, l]) => l).join(", ")}`);
+      const kini = (await get(`${base}/streams/current`)).json?.item;
+      return kini?.isPlaying ? `sedang diputar: ${kini.track?.name}` : "profil terbaca, tidak ada lagu yang sedang diputar";
+    },
+  },
+  {
+    name: "Musik (Last.fm)",
+    needs: ["LASTFM_USERNAME", "LASTFM_API_KEY"],
+    run: async () => {
+      const query = new URLSearchParams({ method: "user.getrecenttracks", user: env("LASTFM_USERNAME"), api_key: env("LASTFM_API_KEY"), format: "json", limit: "1" });
+      const { json } = await get(`https://ws.audioscrobbler.com/2.0/?${query}`);
+      if (json?.error === 33) throw new Error("perlu langganan Last.fm Pro (error 33)");
+      if (json?.error) throw new Error(json.message);
+      return `lagu terakhir: ${[json?.recenttracks?.track].flat()[0]?.name ?? "belum ada"}`;
+    },
+  },
+  {
+    name: "Musik cadangan (ListenBrainz)",
     needs: ["LISTENBRAINZ_USERNAME"],
     run: async () => {
       const url = `https://api.listenbrainz.org/1/user/${encodeURIComponent(env("LISTENBRAINZ_USERNAME"))}/listens?count=1`;
@@ -59,6 +85,7 @@ const checks = [
       const { response, json } = await get(url, {}, 25_000);
       if (response.status === 404) throw new Error("nama pengguna tidak ditemukan");
       if (!response.ok) throw new Error(`ditolak (${response.status})`);
+      if (!json) throw new Error("meminta pemeriksaan peramban");
       const last = json?.payload?.listens?.[0]?.track_metadata?.track_name;
       return last ? `lagu terakhir: ${last}` : "akun terbaca, belum ada lagu tercatat";
     },
